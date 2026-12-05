@@ -7,17 +7,20 @@
 	let {
 		category,
 		merchants,
-		onMerchantClick
-	}: { category: Category; merchants: Merchant[]; onMerchantClick: (merchant: Merchant) => void } =
-		$props();
+		onMerchantClick,
+		onAddItem
+	}: {
+		category: Category;
+		merchants: Merchant[];
+		onMerchantClick: (merchant: Merchant) => void;
+		onAddItem: (categoryId: string, name: string) => void;
+	} = $props();
 	let Icon = $derived(categoryIcons[category.icon] ?? defaultIcon);
 	let isAddingNewItem = $state(false);
 	let newItemName = $state('');
-	let draftMerchants = $state<Merchant[]>([]);
-	let merchantsUnderCategory = $derived([
-		...merchants.filter((merchant) => merchant.categoryId === category.id),
-		...draftMerchants
-	]);
+	let merchantsUnderCategory = $derived(
+		merchants.filter((merchant) => merchant.categoryId === category.id)
+	);
 	let merchantSubTotal = $derived(
 		merchantsUnderCategory.reduce((sum, merchant) => sum + merchantTotal(merchant), 0)
 	);
@@ -40,15 +43,7 @@
 	function handleSaveNewItem() {
 		const name = newItemName.trim();
 		if (name) {
-			draftMerchants = [
-				...draftMerchants,
-				{
-					id: crypto.randomUUID(),
-					name,
-					categoryId: category.id,
-					transactions: []
-				}
-			];
+			onAddItem(category.id, name);
 		}
 		newItemName = '';
 		isAddingNewItem = false;
