@@ -4,8 +4,9 @@
 	import MonthView from './month-view/MonthView.svelte';
 	import YearView from '@/components/dashboard/year-view/YearView.svelte';
 	import PageHeader from './PageHeader.svelte';
-	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 	import type { TransactionItem } from '@/types/Transactions/transaction-item';
+	import { deserialize } from '$app/forms';
 	import { untrack } from 'svelte';
 
 	let {
@@ -65,16 +66,42 @@
 		);
 	}
 
-	function handleItemAdded(categoryId: string, name: string) {
-		merchantList = [
-			...merchantList,
-			{
-				id: crypto.randomUUID(),
-				name,
-				categoryId,
-				transactions: []
+	async function handleItemAdded(categoryId: string, name: string): Promise<AddMerchantResult> {
+		const formData = new FormData();
+		formData.set('bookId', bookId);
+		formData.set('categoryId', categoryId);
+		formData.set('name', name);
+
+		try {
+			// Ask the route's `createItem` action for JSON instead of a full navigation,
+			// then reconcile the new row into local state so the view updates in place.
+			const response = await fetch('?/createItem', {
+				method: 'POST',
+				body: formData,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize(await response.text());
+
+			if (result.type === 'success') {
+				const merchant = (result.data as { merchant?: Merchant } | undefined)?.merchant;
+				if (!merchant) {
+					return { ok: false, message: 'The item was saved but its details were missing.' };
+				}
+				merchantList = [...merchantList, merchant];
+				return { ok: true };
 			}
-		];
+
+			if (result.type === 'failure') {
+				const message =
+					(result.data as { message?: string } | undefined)?.message ?? 'Could not save the item.';
+				return { ok: false, message };
+			}
+
+			return { ok: false, message: 'Could not save the item.' };
+		} catch (error) {
+			console.error('Failed to create item', error);
+			return { ok: false, message: 'Could not reach the server. Try again.' };
+		}
 	}
 
 	function handleViewChange(newView: string) {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Category } from '@/types/Settings/category';
-	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 	import type { TransactionItem } from '@/types/Transactions/transaction-item';
 	import SpreadsheetTable from './SpreadsheetTable.svelte';
 	import SpreadsheetToolbar from './SpreadsheetToolbar.svelte';
@@ -25,7 +25,7 @@
 		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
-		onAddItem: (categoryId: string, name: string) => void;
+		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
 	const year = new Date().getFullYear();

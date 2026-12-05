@@ -126,7 +126,7 @@
 - [x] `CategoryCard.svelte` — category card with icon, budget/spend summary, progress indicator, merchant rows, and add-item UI
 - [x] Clicking a merchant row opens the transaction drawer
 - [x] Persist category data (name, description, icon, colour, monthly cap, archive flag) through Settings form actions
-- [ ] Persist merchant creation; the add-item row is still draft-only
+- [x] Persist merchant creation; the add-item row in both month and year views now saves via the `createItem` form action
 - [ ] Persist transaction add/edit/delete
 
 ---
@@ -184,7 +184,7 @@
 - [x] "+ Add Category" UI — inline name/budget form, wired to in-memory data
 - [x] "+ Add Item" UI — per-category-row add flow, wired to in-memory data
 - [ ] "+ Add Category" — form action `createCategory`
-- [ ] "+ Add Item" — form action `createItem` (triggered per category row)
+- [x] "+ Add Item" — form action `createItem` (triggered per category row)
 
 ---
 
@@ -326,5 +326,5 @@
 
 ### Security / crypto (low priority — noted, not scheduled)
 
-- [ ] Replace or harden `crypto.randomUUID()` usage in `Dashboard.svelte`, `TransactionDrawer.svelte`, and `CategorySections.svelte` — it requires a secure context (HTTPS or `localhost`) and throws over plain HTTP on other hosts. Add a fallback ID generator or enforce HTTPS before deploying anywhere non-local.
+- [ ] Replace or harden `crypto.randomUUID()` usage in `TransactionDrawer.svelte` — it requires a secure context (HTTPS or `localhost`) and throws over plain HTTP on other hosts. Add a fallback ID generator or enforce HTTPS before deploying anywhere non-local.
 - [ ] Do not add the npm `crypto` package (v1.0.1, deprecated name-holding stub with no code); keep using the built-in Web Crypto API in the browser and `node:crypto` on the server.

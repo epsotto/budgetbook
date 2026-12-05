@@ -6,7 +6,7 @@
 	import ItemRow from './ItemRow.svelte';
 	import TotalRow from './TotalRow.svelte';
 	import type { Category } from '@/types/Settings/category';
-	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 	import type { TransactionItem } from '@/types/Transactions/transaction-item';
 
 	let {
@@ -24,7 +24,7 @@
 		merchantList: Merchant[];
 		year: number;
 		onSelectMerchant: (merchant: Merchant) => void;
-		onAddItem: (categoryId: string, name: string) => void;
+		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
 	const setupHref = $derived(`${resolve('/settings/categories')}?book=${bookId}`);
@@ -107,6 +107,7 @@
 					monthly={row.monthly}
 					months={monthNames}
 					{currentMonth}
+					canManage={canManageCategories}
 					{onAddItem}
 				/>
 				{#each row.merchants as item (item.merchant.id)}

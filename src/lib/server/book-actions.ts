@@ -9,6 +9,7 @@ import {
 	renameBook,
 	validateBookName
 } from './books';
+import { createMerchant } from './merchants';
 
 function requireUser(event: RequestEvent) {
 	if (!event.locals.user) {
@@ -23,6 +24,32 @@ function getString(formData: FormData, key: string): string {
 }
 
 export const bookActions: Actions = {
+	createItem: async (event) => {
+		const user = requireUser(event);
+		const formData = await event.request.formData();
+		const bookId = getString(formData, 'bookId');
+		const categoryId = getString(formData, 'categoryId');
+		const name = getString(formData, 'name').trim();
+
+		if (!isBookId(bookId)) {
+			return fail(400, { action: 'createItem', success: false, message: 'Invalid budget book.' });
+		}
+
+		const result = await createMerchant(bookId, categoryId, name, user.id);
+
+		if (result.status !== 'ok') {
+			const status =
+				result.status === 'forbidden' ? 403 : result.status === 'not_found' ? 404 : 400;
+			return fail(status, {
+				action: 'createItem',
+				success: false,
+				message: result.message
+			});
+		}
+
+		return { action: 'createItem', success: true, merchant: result.merchant };
+	},
+
 	createBook: async (event) => {
 		const user = requireUser(event);
 		const formData = await event.request.formData();
@@ -51,7 +78,12 @@ export const bookActions: Actions = {
 		const validationError = validateBookName(name);
 
 		if (!isBookId(bookId)) {
-			return fail(400, { action: 'renameBook', success: false, message: 'Invalid book id.', bookId });
+			return fail(400, {
+				action: 'renameBook',
+				success: false,
+				message: 'Invalid book id.',
+				bookId
+			});
 		}
 
 		if (validationError) {
@@ -91,7 +123,12 @@ export const bookActions: Actions = {
 		const bookId = getString(formData, 'bookId');
 
 		if (!isBookId(bookId)) {
-			return fail(400, { action: 'deleteBook', success: false, message: 'Invalid book id.', bookId });
+			return fail(400, {
+				action: 'deleteBook',
+				success: false,
+				message: 'Invalid book id.',
+				bookId
+			});
 		}
 
 		const currentBook = await getBookForUser(bookId, user.id);
