@@ -12,6 +12,8 @@
 		TransactionMutationResult
 	} from '@/types/Transactions/transaction-item';
 	import { deserialize } from '$app/forms';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 
 	let {
@@ -19,13 +21,21 @@
 		bookName,
 		bookRole,
 		view = 'month',
+		year,
+		month,
+		from,
+		to,
 		initialCategories = [],
 		initialMerchantList = []
 	}: {
 		bookId: string;
 		bookName: string;
 		bookRole: BookRole;
-		view?: string;
+		view?: 'month' | 'year';
+		year: number;
+		month: number;
+		from: string;
+		to: string;
 		initialCategories?: Category[];
 		initialMerchantList?: Merchant[];
 	} = $props();
@@ -36,6 +46,24 @@
 	let headerHeight = $state(0);
 	let categories = $state<Category[]>(untrack(() => initialCategories));
 	let merchantList = $state<Merchant[]>(untrack(() => initialMerchantList));
+
+	// A period change re-runs the load without remounting (the page is keyed by book only),
+	// so replace the local snapshot whenever the server sends a new one.
+	$effect(() => {
+		categories = initialCategories;
+		merchantList = initialMerchantList;
+	});
+
+	function isWithinPeriod(date: string) {
+		return date >= from && date <= to;
+	}
+
+	async function navigatePeriod(nextView: 'month' | 'year', nextYear: number, nextMonth: number) {
+		// resolve() only handles pathnames, so the search params are appended manually.
+		const target = `${resolve(`/dashboard/${bookId}`)}?view=${nextView}&year=${nextYear}&month=${nextMonth}`;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		await goto(target, { noScroll: true, keepFocus: true });
+	}
 
 	type TransactionActionData = { transaction?: TransactionItem; message?: string };
 
@@ -98,7 +126,7 @@
 		}
 
 		merchantList = merchantList.map((merchant) =>
-			merchant.id === merchantId
+			merchant.id === merchantId && isWithinPeriod(transaction.date)
 				? {
 						...merchant,
 						transactions: sortTransactions([...merchant.transactions, transaction])
@@ -130,18 +158,18 @@
 			return { ok: false, message: 'The transaction was saved but its details were missing.' };
 		}
 
-		merchantList = merchantList.map((merchant) =>
-			merchant.id === merchantId
-				? {
-						...merchant,
-						transactions: sortTransactions(
-							merchant.transactions.map((existing) =>
-								existing.transactionId === transactionId ? transaction : existing
-							)
-						)
-					}
-				: merchant
-		);
+		merchantList = merchantList.map((merchant) => {
+			if (merchant.id !== merchantId) return merchant;
+
+			const withoutTransaction = merchant.transactions.filter(
+				(existing) => existing.transactionId !== transactionId
+			);
+			const transactions = isWithinPeriod(transaction.date)
+				? [...withoutTransaction, transaction]
+				: withoutTransaction;
+
+			return { ...merchant, transactions: sortTransactions(transactions) };
+		});
 
 		return { ok: true, transaction };
 	}
@@ -211,13 +239,25 @@
 	}
 
 	function handleViewChange(newView: string) {
-		view = newView;
+		if (newView !== 'month' && newView !== 'year') return;
+		void navigatePeriod(newView, year, month);
+	}
+
+	function handlePeriodChange(next: { year: number; month: number }) {
+		void navigatePeriod(view, next.year, next.month);
 	}
 </script>
 
 <div style="--sticky-header-offset: {headerHeight}px">
 	<div bind:clientHeight={headerHeight} class="sticky top-0 z-30 bg-background">
-		<PageHeader {bookName} {view} onViewChange={handleViewChange} />
+		<PageHeader
+			{bookName}
+			{view}
+			{year}
+			{month}
+			onViewChange={handleViewChange}
+			onPeriodChange={handlePeriodChange}
+		/>
 	</div>
 	{#if view === 'month'}
 		<MonthView
@@ -235,6 +275,7 @@
 		<YearView
 			{bookId}
 			{bookName}
+			{year}
 			{categories}
 			{canManageCategories}
 			{merchantList}

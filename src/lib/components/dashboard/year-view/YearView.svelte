@@ -15,6 +15,7 @@
 		bookId,
 		categories,
 		bookName,
+		year,
 		canManageCategories,
 		merchantList,
 		onTransactionAdded,
@@ -25,6 +26,7 @@
 		bookId: string;
 		categories: Category[];
 		bookName: string;
+		year: number;
 		canManageCategories: boolean;
 		merchantList: Merchant[];
 		onTransactionAdded: (
@@ -43,7 +45,6 @@
 		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
-	const year = new Date().getFullYear();
 	const monthNames = Array.from({ length: 12 }, (_, index) =>
 		new Date(Date.UTC(2024, index, 1)).toLocaleDateString('en-US', {
 			month: 'short',

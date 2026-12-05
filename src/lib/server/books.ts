@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { BookRole } from '$lib/types/Books/budget-book';
 import type { Category } from '$lib/types/Settings/category';
 import type { Merchant } from '$lib/types/Transactions/merchant';
@@ -115,7 +115,16 @@ export interface BookDashboardData {
 	merchantList: Merchant[];
 }
 
-export async function getBookDashboardData(bookId: string): Promise<BookDashboardData> {
+/** Inclusive transaction-date range (`YYYY-MM-DD`) for the active dashboard period. */
+export interface DashboardDateRange {
+	from: string;
+	to: string;
+}
+
+export async function getBookDashboardData(
+	bookId: string,
+	range: DashboardDateRange
+): Promise<BookDashboardData> {
 	const categories = await db
 		.select({
 			id: category.id,
@@ -157,7 +166,13 @@ export async function getBookDashboardData(bookId: string): Promise<BookDashboar
 						note: budgetTransaction.note
 					})
 					.from(budgetTransaction)
-					.where(inArray(budgetTransaction.itemId, merchantIds))
+					.where(
+						and(
+							inArray(budgetTransaction.itemId, merchantIds),
+							gte(budgetTransaction.transactionDate, range.from),
+							lte(budgetTransaction.transactionDate, range.to)
+						)
+					)
 					.orderBy(asc(budgetTransaction.transactionDate));
 
 	const transactionsByMerchant = new Map<string, Merchant['transactions']>();
