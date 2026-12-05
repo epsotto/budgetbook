@@ -7,22 +7,24 @@
 	import TransactionDrawer from '@/components/dashboard/month-view/TransactionDrawer.svelte';
 
 	let {
+		bookId,
 		categories,
 		bookName,
+		canManageCategories,
 		merchantList,
 		onTransactionAdded,
 		onTransactionUpdated,
 		onTransactionDeleted,
-		onAddCategory,
 		onAddItem
 	}: {
+		bookId: string;
 		categories: Category[];
 		bookName: string;
+		canManageCategories: boolean;
 		merchantList: Merchant[];
 		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
-		onAddCategory: (name: string, budget: number) => void;
 		onAddItem: (categoryId: string, name: string) => void;
 	} = $props();
 
@@ -122,9 +124,11 @@
 </script>
 
 <div class="flex flex-1 flex-col gap-6 p-8 pt-4">
-	<SpreadsheetToolbar onExportCsv={handleExportCsv} {onAddCategory} />
+	<SpreadsheetToolbar onExportCsv={handleExportCsv} {bookId} canManage={canManageCategories} />
 	<SpreadsheetTable
+		{bookId}
 		{categories}
+		{canManageCategories}
 		{merchantList}
 		{year}
 		onSelectMerchant={handleSelectMerchant}

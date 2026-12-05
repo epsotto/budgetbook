@@ -8,6 +8,7 @@
 	<Dashboard
 		bookId={data.book.bookId}
 		bookName={data.book.name}
+		bookRole={data.book.role}
 		initialCategories={data.dashboard.categories}
 		initialMerchantList={data.dashboard.merchantList}
 	/>

@@ -1,4 +1,5 @@
 import {
+	boolean,
 	date,
 	decimal,
 	index,
@@ -13,6 +14,22 @@ import {
 import { user } from './auth.schema';
 
 export const bookRoleEnum = pgEnum('book_role', ['owner', 'editor', 'viewer']);
+
+/**
+ * Palette keys shared with the Category Library UI. Keep in sync with
+ * `CATEGORY_COLOR_KEYS` in `src/lib/types/Settings/category.ts` — drizzle-kit
+ * cannot resolve the `$lib` alias, so the values are duplicated here.
+ */
+export const categoryColorEnum = pgEnum('category_color', [
+	'blue',
+	'orange',
+	'green',
+	'yellow',
+	'violet',
+	'rose',
+	'teal',
+	'slate'
+]);
 
 export const budgetBook = pgTable('budget_book', {
 	id: uuid('id').primaryKey().defaultRandom(),
@@ -48,8 +65,11 @@ export const category = pgTable(
 			.notNull()
 			.references(() => budgetBook.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
+		description: text('description'),
 		icon: text('icon'),
+		color: categoryColorEnum('color').notNull().default('blue'),
 		budgetAmount: decimal('budget_amount', { precision: 12, scale: 2 }).notNull(),
+		isArchived: boolean('is_archived').notNull().default(false),
 		sortOrder: integer('sort_order').notNull(),
 		createdBy: uuid('created_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

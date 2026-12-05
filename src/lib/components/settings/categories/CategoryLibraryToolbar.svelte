@@ -4,13 +4,15 @@
 
 	let {
 		books,
-		selectedBookId = $bindable(),
+		selectedBookId,
+		onSelectBook,
 		search = $bindable(''),
 		showArchived = $bindable(false),
 		activeCount
 	}: {
 		books: BudgetBook[];
 		selectedBookId: string;
+		onSelectBook: (bookId: string) => void;
 		search: string;
 		showArchived: boolean;
 		activeCount: number;
@@ -29,7 +31,8 @@
 			</span>
 			<span class="relative block">
 				<select
-					bind:value={selectedBookId}
+					value={selectedBookId}
+					onchange={(event) => onSelectBook(event.currentTarget.value)}
 					disabled={books.length === 0}
 					class="w-full appearance-none rounded-lg bg-surface-container-low py-2.5 pr-9 pl-3 text-sm font-semibold focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary disabled:opacity-60"
 				>

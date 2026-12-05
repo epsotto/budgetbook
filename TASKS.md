@@ -2,7 +2,7 @@
 
 > Current status overview: [PROGRESS.md](PROGRESS.md). Reference: [PLANNING.md](PLANNING.md) · Mocks: `mocks/dashboard_screen.png`, `mocks/yearly_view_screen.png`, `mocks/transaction_drawer_screen.png`, `mocks/html mocks/settings_page.html`
 
-> **Status snapshot (2026-11-22):** Milestones 0–2 complete. Milestones 3–6 have their UI built but still run on in-memory sample data — the server layer is the critical path. Milestone 7 has its navigation shell plus the Category Library UI (toolbar, cards, create/edit sheet, and budget rules), all backed by in-memory sample data; the other tabs remain placeholders. Milestones 8–10 not started. Details in [PROGRESS.md](PROGRESS.md).
+> **Status snapshot (2026-12-05):** Milestones 0–3 complete and database-backed. Milestone 4 has its `/dashboard/[bookId]` server load and an empty-state setup CTA; transactions are still in-memory and month/year filtering is pending. Milestones 5–6 remain UI-only. Milestone 7 has its navigation shell plus a persisted Category Library (create/edit/archive/delete via form actions); budget rules and the other tabs are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
 
 ---
 
@@ -75,7 +75,7 @@
 ### Components (`src/lib/components/sidebar/`)
 
 - [x] `Sidebar.svelte` — full-height sidebar shell
-- [x] `SidebarBookList.svelte` — "MY BUDGET BOOKS" section UI (backed by the in-memory `SAMPLE_BOOKS` store)
+- [x] `SidebarBookList.svelte` — "MY BUDGET BOOKS" section, backed by the server-loaded book list with create/rename/delete form actions
 - [x] `SidebarSharedList.svelte` — "SHARED WITH ME" section UI (still three hardcoded placeholder entries)
 - [x] `SidebarSettingsLink.svelte` — settings icon + label, links to `/settings`
 - [x] `SidebarUserAvatar.svelte` — user avatar area
@@ -93,19 +93,19 @@
 
 > Reference: `mocks/dashboard_screen.png`
 
-> The current `/dashboard` is a client-side prototype with seeded sample data. The intended per-book route and database-backed page are not implemented yet.
+> Books are database-backed and live at `/dashboard/[bookId]`. Categories now load from Postgres; transactions and merchant creation are still in-memory.
 
 ### Server
 
-- [ ] Create `src/routes/(app)/[bookId]/+page.server.ts`
-  - [ ] Validate `bookId`, check membership
-  - [ ] Load categories + merchants + transactions for the selected month/year
-  - [ ] Return typed `PageData`
+- [x] Create `src/routes/(app)/dashboard/[bookId]/+page.server.ts` (nested under `/dashboard`, not a root `[bookId]` route)
+  - [x] Validate `bookId`, check membership
+  - [x] Load categories + merchants + transactions — currently all-time; month/year filtering is still a TODO
+  - [x] Return typed `PageData`
 
 ### Page
 
-- [ ] Create `src/routes/(app)/[bookId]/+page.svelte`
-  - [x] Conditionally render `<MonthView>` or `<YearView>` based on active toggle — implemented today in `src/lib/components/dashboard/Dashboard.svelte`, rendered from `/dashboard`; still needs moving under the `[bookId]` route
+- [x] Create `src/routes/(app)/dashboard/[bookId]/+page.svelte`
+  - [x] Conditionally render `<MonthView>` or `<YearView>` based on active toggle — handled by `src/lib/components/dashboard/Dashboard.svelte`
 
 ### `PageHeader` component
 
@@ -119,12 +119,15 @@
 ### `MonthView` component (`src/lib/components/dashboard/month-view/`)
 
 - [x] `MonthView.svelte` — category navigation and scrollable list of category sections
+- [x] Month view empty state for a book with no categories, with a "Set up categories" CTA that opens `/settings/categories?book=<bookId>`
 
 ### `CategoryCard` component
 
 - [x] `CategoryCard.svelte` — category card with icon, budget/spend summary, progress indicator, merchant rows, and add-item UI
 - [x] Clicking a merchant row opens the transaction drawer
-- [ ] Persist category and merchant data; replace the current in-memory sample data and draft-only item creation
+- [x] Persist category data (name, description, icon, colour, monthly cap, archive flag) through Settings form actions
+- [ ] Persist merchant creation; the add-item row is still draft-only
+- [ ] Persist transaction add/edit/delete
 
 ---
 
@@ -213,8 +216,9 @@
   - `emailNotifications` (bool), `digestFrequency` (`off | daily | weekly`), `notifyOverBudget` (bool), `notifyAtPercent` (int, default 80)
   - `updatedAt`
 - [ ] Make `userId` unique. Create the row with defaults on first visit to Settings.
-- [ ] Add `category.color` — a palette key backed by an enum shared with the UI, not a hex string. The TS type already carries `iconColor` (`src/lib/types/Settings/category.ts`); align it with the schema.
-- [ ] Add `category.isArchived` (bool, default false). Archiving is the default destructive action; the row stays in the DB.
+- [x] Add `category.color` — a `category_color` PG enum mirroring `CATEGORY_COLOR_KEYS`, default `blue`.
+- [x] Add `category.isArchived` (bool, default false). Archiving is the default destructive action; the row stays in the DB.
+- [x] Add `category.description` (text, nullable) — the Category Library sheet already captured it; it is now stored.
 - [ ] Add to `budgetBook`: `isArchived` (bool, default false), `budgetPeriodStartDay` (int, 1–28, default 1), `carryOverEnabled` (bool, default false), `startingBalance` (decimal 12,2, default 0). `startingBalance` anchors the year view's "Total Net Worth Change".
 - [ ] Stay single-currency: one `currency` per user, no FX and no per-book currency override.
 - [ ] Run `npm run db:push` and verify in `npm run db:studio`.
@@ -222,19 +226,20 @@
 ### Server-Side Implementation
 
 - [ ] Create `src/routes/(app)/settings/+layout.server.ts` — load the user, the `userSetting` row, books (including archived), and the active book. Return typed `LayoutData`.
-- [ ] Create `src/routes/(app)/settings/categories/+page.server.ts` — load categories for the selected book and replace `SAMPLE_CATEGORY_LIBRARY`; keep the toolbar's book/search/archived state driven by server data once actions land.
+- [x] Create `src/routes/(app)/settings/categories/+page.server.ts` — loads categories for `?book=<id>` (falls back to the first book) and replaces `SAMPLE_CATEGORY_LIBRARY`; search/archived filters remain client state.
 - [ ] `src/routes/(app)/settings/profile/+page.server.ts`
   - [ ] `updateProfile` — first/last name, email (Better Auth change-email flow)
   - [ ] `changePassword`
   - [ ] `revokeOtherSessions` — list `session` rows and sign out other devices
   - [ ] `exportAccountData` — full export (books, categories, merchants, transactions, settings) as JSON/CSV zip
   - [ ] `deleteAccount` — confirmation, export prompt first, cascade across auth and app tables
-- [ ] `src/routes/(app)/settings/categories/+page.server.ts`
-  - [ ] `createCategory`, `updateCategory` (name, icon, color, monthly cap)
-  - [ ] `archiveCategory` / `restoreCategory`
+- [x] `src/routes/(app)/settings/categories/+page.server.ts`
+  - [x] `createCategory`, `updateCategory` (name, description, icon, color, monthly cap)
+  - [x] `archiveCategory` / `restoreCategory`
+  - [x] Viewer role is read-only; owner/editor can write
+  - [x] Permanent delete stays an explicit secondary action with confirmation; archive is the default
   - [ ] `reorderCategories` — persist `sortOrder`
-  - [ ] `updateBookBudgetRules` — period start day, carryover, starting balance; owner-only
-  - [ ] Permanent delete stays an explicit secondary action with confirmation; archive is the default
+  - [ ] `updateBookBudgetRules` — period start day, carryover, starting balance; owner-only (still local preview state)
 - [ ] `src/routes/(app)/settings/localisation/+page.server.ts` — `updateLocalisation` for currency, region, timezone, formats, week start, theme, density
 - [ ] `src/routes/(app)/settings/notifications/+page.server.ts` — `updateNotifications` for channel, frequency, alert toggles
 - [ ] Validate every action server-side. Respect `budgetBookMember.role` for category and budget-rule writes once role enforcement lands in Milestone 10 (viewers read-only).
@@ -247,13 +252,14 @@
 - [x] Suppress the app sidebar on `/settings/*` so the settings rail does not nest inside it.
 - [x] `/profile` redirects to `/settings/profile`; the placeholder page is removed.
 - [ ] **Profile tab** — name/email/password forms, session list with "sign out other devices", data export, delete-account dialog in a visually separated danger zone (tonal separation, not a 1px border, per `DESIGN.md`).
-- [x] **Category Library tab** — book selector at the top (defaults to the active book); category grid per the mock; create/edit sheet with name, Lucide icon, preset color swatch, description, and monthly cap; archive/restore; delete confirmation; "Show archived" toggle. UI-only: reads and mutates `SAMPLE_CATEGORY_LIBRARY` in memory, so changes are lost on reload.
+- [x] **Category Library tab** — book selector at the top (uses `?book=` and defaults to the first book); category grid per the mock; create/edit sheet with name, Lucide icon, preset color swatch, description, and monthly cap; archive/restore; delete confirmation; "Show archived" toggle. All changes persist to Postgres.
 - [x] **Category Library — Budget rules** — period start day, carryover toggle, starting balance. Book-level, but grouped here because this is the book-scoped tab. Owner-only inputs are disabled for other roles; values are local preview state.
-- [x] **Color choice** — eight preset swatches (`src/lib/settings/category-colors.ts`) mapped to contrast-safe icon/background pairs in light and dark. No free-form hex picker: it breaks the tonal palette and produces unreadable icons. Schema support for storing the palette key is still pending.
+- [x] **Color choice** — eight preset swatches (`src/lib/settings/category-colors.ts`) mapped to contrast-safe icon/background pairs in light and dark. No free-form hex picker: it breaks the tonal palette and produces unreadable icons. Stored as a `category_color` enum key.
 - [ ] **Localisation tab** — currency, region (sets defaults), timezone, date format, 12/24h time, number format with a live preview, week start, theme, density. Theme and density sit here for now so we avoid a fifth tab; split into Appearance if this section grows.
 - [ ] **Language** — English only, shown read-only. No language dropdown until translations exist.
 - [ ] **Notifications tab** — email channel, digest frequency, over-budget / approaching-budget / weekly-summary toggles. Leave per-category granularity and quiet hours out until delivery works.
-- [ ] **Archive behavior** — archived categories are hidden from month and year views, excluded from totals and new entries, and still show in historical exports. Archived books drop out of the sidebar's active list and can be restored.
+- [x] **Archive behavior (categories)** — archived categories are filtered out of the dashboard load (month and year views) and still show in Settings when "Show archived" is on.
+- [ ] **Archive behavior (books)** — archived books drop out of the sidebar's active list and can be restored; book-level archive fields are still TODO.
 
 ### Out of scope (deliberately)
 
@@ -274,10 +280,10 @@
 
 ## Milestone 9 — Onboarding Flow
 
-- [ ] Detect new user with no budget books after login
-- [ ] Redirect to `/new` or show modal: "Create your first budget book"
-- [ ] Form action `createBudgetBook` — inserts book + adds owner member row
-- [ ] After creation, redirect to `/<newBookId>`
+- [x] Detect new user with no budget books after login — `/dashboard` redirects to the first book when one exists, otherwise shows the create-first-book screen (no separate `/new` route).
+- [x] Form action `createBook` — inserts the book + owner member row in one transaction.
+- [x] After creation, redirect to `/dashboard/<newBookId>`.
+- [x] First-run guidance for an empty book: the month and year views show "No categories yet" with a "Set up categories" link to `/settings/categories?book=<bookId>`.
 
 ---
 
@@ -296,7 +302,7 @@
 ### Error handling & loading states
 
 - [ ] Skeleton loaders for `CategoryCard` and `SpreadsheetTable` while data loads
-- [ ] Empty state for a book with no categories yet
+- [x] Empty state for a book with no categories yet (month + year views, with setup CTA)
 - [ ] Error boundary / `+error.svelte` for `(app)` routes
 
 ### Accessibility

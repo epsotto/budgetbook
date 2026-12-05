@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { BookRole } from '@/types/Books/budget-book';
 	import type { Category } from '@/types/Settings/category';
 	import MonthView from './month-view/MonthView.svelte';
 	import YearView from '@/components/dashboard/year-view/YearView.svelte';
@@ -6,17 +7,18 @@
 	import type { Merchant } from '@/types/Transactions/merchant';
 	import type { TransactionItem } from '@/types/Transactions/transaction-item';
 	import { untrack } from 'svelte';
-	import { getSampleBookData } from '@/data/sample-book-data';
 
 	let {
 		bookId,
 		bookName,
+		bookRole,
 		view = 'month',
-		initialCategories,
-		initialMerchantList
+		initialCategories = [],
+		initialMerchantList = []
 	}: {
 		bookId: string;
 		bookName: string;
+		bookRole: BookRole;
 		view?: string;
 		initialCategories?: Category[];
 		initialMerchantList?: Merchant[];
@@ -24,14 +26,10 @@
 
 	// The dashboard is keyed by bookId in the page, so a new instance is created on
 	// every book switch. Read the props untracked to make that one-time snapshot explicit.
-	const fallbackData = untrack(() =>
-		initialCategories && initialMerchantList ? null : getSampleBookData(bookId)
-	);
+	const canManageCategories = untrack(() => bookRole !== 'viewer');
 	let headerHeight = $state(0);
-	let categories = $state<Category[]>(untrack(() => initialCategories ?? fallbackData!.categories));
-	let merchantList = $state<Merchant[]>(
-		untrack(() => initialMerchantList ?? fallbackData!.merchantList)
-	);
+	let categories = $state<Category[]>(untrack(() => initialCategories));
+	let merchantList = $state<Merchant[]>(untrack(() => initialMerchantList));
 
 	function handleTransactionAdded(merchantId: string, transaction: TransactionItem) {
 		merchantList = merchantList.map((merchant) =>
@@ -67,27 +65,6 @@
 		);
 	}
 
-	const categoryColors = [
-		'var(--chart-1)',
-		'var(--chart-2)',
-		'var(--chart-3)',
-		'var(--chart-4)',
-		'var(--chart-5)'
-	];
-
-	function handleCategoryAdded(name: string, budget: number) {
-		categories = [
-			...categories,
-			{
-				id: crypto.randomUUID(),
-				name,
-				icon: 'shopping-cart',
-				budget,
-				iconColor: categoryColors[categories.length % categoryColors.length]
-			}
-		];
-	}
-
 	function handleItemAdded(categoryId: string, name: string) {
 		merchantList = [
 			...merchantList,
@@ -111,8 +88,10 @@
 	</div>
 	{#if view === 'month'}
 		<MonthView
-			{categories}
+			{bookId}
 			{bookName}
+			{categories}
+			{canManageCategories}
 			{merchantList}
 			onTransactionAdded={handleTransactionAdded}
 			onTransactionUpdated={handleTransactionUpdated}
@@ -120,13 +99,14 @@
 		/>
 	{:else if view === 'year'}
 		<YearView
-			{categories}
+			{bookId}
 			{bookName}
+			{categories}
+			{canManageCategories}
 			{merchantList}
 			onTransactionAdded={handleTransactionAdded}
 			onTransactionUpdated={handleTransactionUpdated}
 			onTransactionDeleted={handleTransactionDeleted}
-			onAddCategory={handleCategoryAdded}
 			onAddItem={handleItemAdded}
 		/>
 	{/if}
