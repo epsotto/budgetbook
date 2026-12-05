@@ -96,6 +96,7 @@
 			onTransactionAdded={handleTransactionAdded}
 			onTransactionUpdated={handleTransactionUpdated}
 			onTransactionDeleted={handleTransactionDeleted}
+			onAddItem={handleItemAdded}
 		/>
 	{:else if view === 'year'}
 		<YearView

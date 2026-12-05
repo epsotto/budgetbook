@@ -17,7 +17,8 @@
 		merchantList,
 		onTransactionAdded,
 		onTransactionUpdated,
-		onTransactionDeleted
+		onTransactionDeleted,
+		onAddItem
 	}: {
 		bookId: string;
 		categories: Category[];
@@ -27,6 +28,7 @@
 		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
+		onAddItem: (categoryId: string, name: string) => void;
 	} = $props();
 
 	const setupHref = $derived(`${resolve('/settings/categories')}?book=${bookId}`);
@@ -129,6 +131,7 @@
 						{category}
 						merchants={merchantList}
 						onMerchantClick={handleMerchantClick}
+						{onAddItem}
 					/>
 				</div>
 			{/each}
