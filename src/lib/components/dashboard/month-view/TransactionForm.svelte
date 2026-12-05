@@ -10,12 +10,14 @@
 		transaction = null,
 		formId,
 		dirty = $bindable(false),
+		disabled = false,
 		onSubmit,
 		onDelete
 	}: {
 		transaction?: TransactionItem | null;
 		formId: string;
 		dirty?: boolean;
+		disabled?: boolean;
 		onSubmit: (draft: TransactionDraft) => void;
 		onDelete?: () => void;
 	} = $props();
@@ -80,6 +82,7 @@
 
 	function handleSubmit(event?: SubmitEvent) {
 		event?.preventDefault();
+		if (disabled) return;
 		formError = '';
 
 		const trimmedDescription = description.trim();
@@ -129,6 +132,7 @@
 				type="button"
 				variant="destructive"
 				class="h-9 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+				{disabled}
 				onclick={onDelete}
 			>
 				<Trash2 />
@@ -146,7 +150,8 @@
 			bind:value={description}
 			placeholder="e.g. Weekly shop"
 			autocomplete="off"
-			class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30"
+			{disabled}
+			class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
 		/>
 	</div>
 
@@ -168,7 +173,8 @@
 						placeholder="0.00"
 						inputmode="decimal"
 						autocomplete="transaction-amount"
-						class="h-10 w-full rounded-md border border-border bg-background pr-3 pl-7 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30"
+						{disabled}
+						class="h-10 w-full rounded-md border border-border bg-background pr-3 pl-7 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
 					/>
 				{:else}
 					<input
@@ -179,7 +185,8 @@
 						placeholder="0.00"
 						inputmode="decimal"
 						autocomplete="transaction-amount"
-						class="h-10 w-full rounded-md border border-border bg-background pr-3 pl-7 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30"
+						{disabled}
+						class="h-10 w-full rounded-md border border-border bg-background pr-3 pl-7 text-sm transition-colors outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
 					/>
 				{/if}
 			</div>
@@ -191,7 +198,8 @@
 				id="{formId}-date"
 				type="date"
 				bind:value={date}
-				class="h-10 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm transition-colors outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
+				{disabled}
+				class="h-10 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm transition-colors outline-none focus:border-primary focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
 			/>
 		</div>
 	</div>

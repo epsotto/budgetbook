@@ -1,7 +1,12 @@
 <script lang="ts">
 	import type { Category } from '@/types/Settings/category';
 	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
-	import type { TransactionItem } from '@/types/Transactions/transaction-item';
+	import type {
+		TransactionDeleteResult,
+		TransactionDraft,
+		TransactionItem,
+		TransactionMutationResult
+	} from '@/types/Transactions/transaction-item';
 	import SpreadsheetTable from './SpreadsheetTable.svelte';
 	import SpreadsheetToolbar from './SpreadsheetToolbar.svelte';
 	import TransactionDrawer from '@/components/dashboard/month-view/TransactionDrawer.svelte';
@@ -22,9 +27,19 @@
 		bookName: string;
 		canManageCategories: boolean;
 		merchantList: Merchant[];
-		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
+		onTransactionAdded: (
+			merchantId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionUpdated: (
+			merchantId: string,
+			transactionId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionDeleted: (
+			merchantId: string,
+			transactionId: string
+		) => Promise<TransactionDeleteResult>;
 		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
