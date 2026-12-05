@@ -10,6 +10,12 @@ import {
 	validateBookName
 } from './books';
 import { createMerchant } from './merchants';
+import {
+	createTransaction,
+	deleteTransaction,
+	parseTransactionForm,
+	updateTransaction
+} from './transactions';
 
 function requireUser(event: RequestEvent) {
 	if (!event.locals.user) {
@@ -21,6 +27,14 @@ function requireUser(event: RequestEvent) {
 function getString(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value : '';
+}
+
+function failWrite(
+	action: string,
+	result: { status: 'invalid' | 'forbidden' | 'not_found'; message: string }
+) {
+	const status = result.status === 'forbidden' ? 403 : result.status === 'not_found' ? 404 : 400;
+	return fail(status, { action, success: false, message: result.message });
 }
 
 export const bookActions: Actions = {
@@ -48,6 +62,78 @@ export const bookActions: Actions = {
 		}
 
 		return { action: 'createItem', success: true, merchant: result.merchant };
+	},
+
+	createTransaction: async (event) => {
+		const user = requireUser(event);
+		const formData = await event.request.formData();
+		const bookId = getString(formData, 'bookId');
+		const merchantId = getString(formData, 'merchantId');
+
+		if (!isBookId(bookId)) {
+			return fail(400, {
+				action: 'createTransaction',
+				success: false,
+				message: 'Invalid budget book.'
+			});
+		}
+
+		const { input, error } = parseTransactionForm(formData);
+		if (!input) {
+			return fail(400, { action: 'createTransaction', success: false, message: error });
+		}
+
+		const result = await createTransaction(bookId, merchantId, input, user.id);
+		if (result.status !== 'ok') return failWrite('createTransaction', result);
+
+		return { action: 'createTransaction', success: true, transaction: result.transaction };
+	},
+
+	updateTransaction: async (event) => {
+		const user = requireUser(event);
+		const formData = await event.request.formData();
+		const bookId = getString(formData, 'bookId');
+		const merchantId = getString(formData, 'merchantId');
+		const transactionId = getString(formData, 'transactionId');
+
+		if (!isBookId(bookId)) {
+			return fail(400, {
+				action: 'updateTransaction',
+				success: false,
+				message: 'Invalid budget book.'
+			});
+		}
+
+		const { input, error } = parseTransactionForm(formData);
+		if (!input) {
+			return fail(400, { action: 'updateTransaction', success: false, message: error });
+		}
+
+		const result = await updateTransaction(bookId, merchantId, transactionId, input, user.id);
+		if (result.status !== 'ok') return failWrite('updateTransaction', result);
+
+		return { action: 'updateTransaction', success: true, transaction: result.transaction };
+	},
+
+	deleteTransaction: async (event) => {
+		const user = requireUser(event);
+		const formData = await event.request.formData();
+		const bookId = getString(formData, 'bookId');
+		const merchantId = getString(formData, 'merchantId');
+		const transactionId = getString(formData, 'transactionId');
+
+		if (!isBookId(bookId)) {
+			return fail(400, {
+				action: 'deleteTransaction',
+				success: false,
+				message: 'Invalid budget book.'
+			});
+		}
+
+		const result = await deleteTransaction(bookId, merchantId, transactionId, user.id);
+		if (result.status !== 'ok') return failWrite('deleteTransaction', result);
+
+		return { action: 'deleteTransaction', success: true, transactionId };
 	},
 
 	createBook: async (event) => {

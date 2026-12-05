@@ -5,7 +5,11 @@
 	import { Button } from '@/components/ui/button';
 	import TransactionForm from './TransactionForm.svelte';
 	import type { Merchant } from '@/types/Transactions/merchant';
-	import type { TransactionItem } from '@/types/Transactions/transaction-item';
+	import type {
+		TransactionDeleteResult,
+		TransactionDraft,
+		TransactionMutationResult
+	} from '@/types/Transactions/transaction-item';
 
 	let {
 		open = false,
@@ -22,9 +26,19 @@
 		categoryName: string;
 		bookName: string;
 		onOpenChange?: (open: boolean) => void;
-		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
+		onTransactionAdded: (
+			merchantId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionUpdated: (
+			merchantId: string,
+			transactionId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionDeleted: (
+			merchantId: string,
+			transactionId: string
+		) => Promise<TransactionDeleteResult>;
 	} = $props();
 
 	const formId = 'transaction-form';
@@ -41,6 +55,10 @@
 	let showDiscardDialog = $state(false);
 	let showDeleteDialog = $state(false);
 	let activeMerchantId = $state<string | null>(null);
+	let isSaving = $state(false);
+	let submitError = $state('');
+	let isDeleting = $state(false);
+	let deleteError = $state('');
 
 	let title = $derived(merchant ? `${merchant.name} Transactions` : 'Transactions');
 	let transactions = $derived(merchant?.transactions ?? []);
@@ -76,21 +94,26 @@
 		isAdding = false;
 		selectedTransactionId = null;
 		formDirty = false;
+		submitError = '';
+		deleteError = '';
 	}
 
 	function handleStartAdding() {
-		if (!merchant) return;
+		if (!merchant || isSaving) return;
 
 		selectedTransactionId = null;
 		formDirty = false;
+		submitError = '';
 		isAdding = true;
 	}
 
 	function handleSelectTransaction(transactionId: string) {
+		if (isSaving) return;
 		if (!isAdding && transactionId === selectedTransactionId) return;
 
 		isAdding = false;
 		formDirty = false;
+		submitError = '';
 		selectedTransactionId = transactionId;
 	}
 
@@ -99,6 +122,8 @@
 	}
 
 	function handleDrawerCloseRequest() {
+		if (isSaving) return;
+
 		if (isFormOpen && formDirty) {
 			showDiscardDialog = true;
 			return;
@@ -113,41 +138,70 @@
 	}
 
 	function handleDiscardAndClose() {
+		if (isSaving) return;
+
 		showDiscardDialog = false;
 		resetForm();
 		onOpenChange?.(false);
 	}
 
-	function handleSubmit(draft: Pick<TransactionItem, 'date' | 'amount' | 'description'>) {
-		if (!merchant) return;
+	async function handleSubmit(draft: TransactionDraft) {
+		if (!merchant || isSaving) return;
 
-		if (isAdding) {
-			onTransactionAdded(merchant.id, {
-				transactionId: crypto.randomUUID(),
-				...draft
-			});
-		} else if (selectedTransaction) {
-			onTransactionUpdated(merchant.id, { ...selectedTransaction, ...draft });
+		isSaving = true;
+		submitError = '';
+
+		try {
+			let result: TransactionMutationResult;
+
+			if (isAdding) {
+				result = await onTransactionAdded(merchant.id, draft);
+			} else if (selectedTransaction) {
+				result = await onTransactionUpdated(merchant.id, selectedTransaction.transactionId, draft);
+			} else {
+				return;
+			}
+
+			if (!result.ok) {
+				submitError = result.message;
+				return;
+			}
+
+			resetForm();
+		} finally {
+			isSaving = false;
 		}
-
-		resetForm();
 	}
 
 	function handleDeleteRequest() {
+		deleteError = '';
 		showDeleteDialog = true;
 	}
 
 	function handleCancelDelete() {
 		showDeleteDialog = false;
+		deleteError = '';
 	}
 
-	function handleConfirmDelete() {
-		if (merchant && selectedTransaction) {
-			onTransactionDeleted(merchant.id, selectedTransaction.transactionId);
-		}
+	async function handleConfirmDelete() {
+		if (!merchant || !selectedTransaction || isDeleting) return;
 
-		showDeleteDialog = false;
-		resetForm();
+		isDeleting = true;
+		deleteError = '';
+
+		try {
+			const result = await onTransactionDeleted(merchant.id, selectedTransaction.transactionId);
+
+			if (!result.ok) {
+				deleteError = result.message;
+				return;
+			}
+
+			showDeleteDialog = false;
+			resetForm();
+		} finally {
+			isDeleting = false;
+		}
 	}
 </script>
 
@@ -205,6 +259,7 @@
 						transaction={isAdding ? null : selectedTransaction}
 						{formId}
 						bind:dirty={formDirty}
+						disabled={isSaving}
 						onSubmit={handleSubmit}
 						onDelete={isAdding ? undefined : handleDeleteRequest}
 					/>
@@ -221,10 +276,20 @@
 
 		<Drawer.Footer class="mt-0 bg-muted/30 p-6">
 			{#if isFormOpen}
+				{#if submitError}
+					<p class="text-sm text-destructive" role="alert">{submitError}</p>
+				{/if}
 				<div class="flex w-full flex-row gap-3">
-					<Button variant="outline" class="h-10 flex-1" onclick={handleCancelForm}>Cancel</Button>
-					<Button type="submit" form={formId} class="h-10 flex-1">
-						{isAdding ? 'Add Transaction' : 'Save Changes'}
+					<Button
+						variant="outline"
+						class="h-10 flex-1"
+						disabled={isSaving}
+						onclick={handleCancelForm}
+					>
+						Cancel
+					</Button>
+					<Button type="submit" form={formId} class="h-10 flex-1" disabled={isSaving}>
+						{isSaving ? 'Saving…' : isAdding ? 'Add Transaction' : 'Save Changes'}
 					</Button>
 				</div>
 			{:else}
@@ -278,14 +343,20 @@
 					>&ldquo;{selectedTransaction?.description}&rdquo;</span
 				>. This action cannot be undone.
 			</AlertDialog.Description>
+			{#if deleteError}
+				<p class="mt-4 text-sm text-destructive" role="alert">{deleteError}</p>
+			{/if}
 			<div class="mt-6 flex flex-row justify-end gap-3">
-				<Button variant="outline" class="h-10" onclick={handleCancelDelete}>Cancel</Button>
+				<Button variant="outline" class="h-10" disabled={isDeleting} onclick={handleCancelDelete}>
+					Cancel
+				</Button>
 				<Button
 					variant="destructive"
 					class="h-10 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+					disabled={isDeleting}
 					onclick={handleConfirmDelete}
 				>
-					Delete
+					{isDeleting ? 'Deleting…' : 'Delete'}
 				</Button>
 			</div>
 		</AlertDialog.Content>

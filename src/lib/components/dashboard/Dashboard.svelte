@@ -5,7 +5,12 @@
 	import YearView from '@/components/dashboard/year-view/YearView.svelte';
 	import PageHeader from './PageHeader.svelte';
 	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
-	import type { TransactionItem } from '@/types/Transactions/transaction-item';
+	import type {
+		TransactionDeleteResult,
+		TransactionDraft,
+		TransactionItem,
+		TransactionMutationResult
+	} from '@/types/Transactions/transaction-item';
 	import { deserialize } from '$app/forms';
 	import { untrack } from 'svelte';
 
@@ -32,38 +37,139 @@
 	let categories = $state<Category[]>(untrack(() => initialCategories));
 	let merchantList = $state<Merchant[]>(untrack(() => initialMerchantList));
 
-	function handleTransactionAdded(merchantId: string, transaction: TransactionItem) {
-		merchantList = merchantList.map((merchant) =>
-			merchant.id === merchantId
-				? { ...merchant, transactions: [...merchant.transactions, transaction] }
-				: merchant
-		);
+	type TransactionActionData = { transaction?: TransactionItem; message?: string };
+
+	function sortTransactions(transactions: TransactionItem[]) {
+		return [...transactions].sort((a, b) => a.date.localeCompare(b.date));
 	}
 
-	function handleTransactionUpdated(merchantId: string, transaction: TransactionItem) {
+	async function submitTransactionAction(
+		action: 'createTransaction' | 'updateTransaction' | 'deleteTransaction',
+		fields: Record<string, string>
+	): Promise<{ ok: true; data: TransactionActionData } | { ok: false; message: string }> {
+		const formData = new FormData();
+		for (const [key, value] of Object.entries(fields)) formData.set(key, value);
+
+		try {
+			const response = await fetch(`?/${action}`, {
+				method: 'POST',
+				body: formData,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize(await response.text());
+
+			if (result.type === 'success') {
+				return { ok: true, data: (result.data ?? {}) as TransactionActionData };
+			}
+
+			if (result.type === 'failure') {
+				return {
+					ok: false,
+					message:
+						(result.data as TransactionActionData | undefined)?.message ??
+						'Could not save the transaction.'
+				};
+			}
+
+			return { ok: false, message: 'Could not save the transaction.' };
+		} catch (error) {
+			console.error(`Failed to run ${action}`, error);
+			return { ok: false, message: 'Could not reach the server. Try again.' };
+		}
+	}
+
+	async function handleTransactionAdded(
+		merchantId: string,
+		draft: TransactionDraft
+	): Promise<TransactionMutationResult> {
+		const result = await submitTransactionAction('createTransaction', {
+			bookId,
+			merchantId,
+			date: draft.date,
+			amount: draft.amount.toFixed(2),
+			description: draft.description
+		});
+
+		if (!result.ok) return result;
+
+		const transaction = result.data.transaction;
+		if (!transaction) {
+			return { ok: false, message: 'The transaction was saved but its details were missing.' };
+		}
+
 		merchantList = merchantList.map((merchant) =>
 			merchant.id === merchantId
 				? {
 						...merchant,
-						transactions: merchant.transactions.map((existing) =>
-							existing.transactionId === transaction.transactionId ? transaction : existing
+						transactions: sortTransactions([...merchant.transactions, transaction])
+					}
+				: merchant
+		);
+
+		return { ok: true, transaction };
+	}
+
+	async function handleTransactionUpdated(
+		merchantId: string,
+		transactionId: string,
+		draft: TransactionDraft
+	): Promise<TransactionMutationResult> {
+		const result = await submitTransactionAction('updateTransaction', {
+			bookId,
+			merchantId,
+			transactionId,
+			date: draft.date,
+			amount: draft.amount.toFixed(2),
+			description: draft.description
+		});
+
+		if (!result.ok) return result;
+
+		const transaction = result.data.transaction;
+		if (!transaction) {
+			return { ok: false, message: 'The transaction was saved but its details were missing.' };
+		}
+
+		merchantList = merchantList.map((merchant) =>
+			merchant.id === merchantId
+				? {
+						...merchant,
+						transactions: sortTransactions(
+							merchant.transactions.map((existing) =>
+								existing.transactionId === transactionId ? transaction : existing
+							)
 						)
 					}
 				: merchant
 		);
+
+		return { ok: true, transaction };
 	}
 
-	function handleTransactionDeleted(merchantId: string, transactionId: string) {
+	async function handleTransactionDeleted(
+		merchantId: string,
+		transactionId: string
+	): Promise<TransactionDeleteResult> {
+		const result = await submitTransactionAction('deleteTransaction', {
+			bookId,
+			merchantId,
+			transactionId
+		});
+
+		if (!result.ok) return result;
+
 		merchantList = merchantList.map((merchant) =>
 			merchant.id === merchantId
 				? {
 						...merchant,
 						transactions: merchant.transactions.filter(
-							(transaction) => transaction.transactionId !== transactionId
+							(existing) => existing.transactionId !== transactionId
 						)
 					}
 				: merchant
 		);
+
+		return { ok: true };
 	}
 
 	async function handleItemAdded(categoryId: string, name: string): Promise<AddMerchantResult> {

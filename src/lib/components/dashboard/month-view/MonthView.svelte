@@ -7,7 +7,11 @@
 	import CategorySections from './CategorySections.svelte';
 	import TransactionDrawer from './TransactionDrawer.svelte';
 	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
-	import type { TransactionItem } from '@/types/Transactions/transaction-item';
+	import type {
+		TransactionDeleteResult,
+		TransactionDraft,
+		TransactionMutationResult
+	} from '@/types/Transactions/transaction-item';
 
 	let {
 		bookId,
@@ -25,9 +29,19 @@
 		bookName: string;
 		canManageCategories: boolean;
 		merchantList: Merchant[];
-		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
-		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
+		onTransactionAdded: (
+			merchantId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionUpdated: (
+			merchantId: string,
+			transactionId: string,
+			draft: TransactionDraft
+		) => Promise<TransactionMutationResult>;
+		onTransactionDeleted: (
+			merchantId: string,
+			transactionId: string
+		) => Promise<TransactionDeleteResult>;
 		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
