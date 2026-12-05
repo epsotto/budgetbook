@@ -2,7 +2,7 @@
 
 > Current status overview: [PROGRESS.md](PROGRESS.md). Reference: [PLANNING.md](PLANNING.md) · Mocks: `mocks/dashboard_screen.png`, `mocks/yearly_view_screen.png`, `mocks/transaction_drawer_screen.png`, `mocks/html mocks/settings_page.html`
 
-> **Status snapshot (2026-12-05):** Milestones 0–3 complete and database-backed. Milestone 4 has its `/dashboard/[bookId]` server load and an empty-state setup CTA; transactions are still in-memory and month/year filtering is pending. Milestones 5–6 remain UI-only. Milestone 7 has its navigation shell plus a persisted Category Library (create/edit/archive/delete via form actions); budget rules and the other tabs are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
+> **Status snapshot (2026-12-05):** Milestones 0–3 complete and database-backed. Milestone 4 loads `/dashboard/[bookId]`, opens an empty-state setup CTA, and now filters transactions to the selected period from `?view=&year=&month=`; the date picker is wired to that URL state. Milestone 5 is complete — add/edit/delete persist to Postgres. Milestone 6 is UI-complete and its year load is bounded to the selected year; aggregation is still client-side. Milestone 7 has its navigation shell plus a persisted Category Library (create/edit/archive/delete via form actions); budget rules and the other tabs are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
 
 ---
 
@@ -99,7 +99,9 @@
 
 - [x] Create `src/routes/(app)/dashboard/[bookId]/+page.server.ts` (nested under `/dashboard`, not a root `[bookId]` route)
   - [x] Validate `bookId`, check membership
-  - [x] Load categories + merchants + transactions — currently all-time; month/year filtering is still a TODO
+  - [x] Load categories + merchants + transactions, filtered to the selected period
+  - [x] Parse `?view=&year=&month=` and derive inclusive `YYYY-MM-DD` bounds (invalid values fall back to today)
+  - [x] Filter `budget_transaction.transaction_date` between those bounds inside `getBookDashboardData`
   - [x] Return typed `PageData`
 
 ### Page
@@ -113,8 +115,8 @@
 
 - [x] Book title on the left
 - [x] Month/Year toggle (pill/tab switcher)
-- [x] Month/year date picker
-- [ ] "Share" button (opens share modal — deferred to Milestone 8)
+- [x] Month/year date picker — drives the URL (`?view=&year=&month=`), so the selected period survives reload and is shareable
+- [ ] "Share" button (opens share modal — deferred to Milestone 10)
 
 ### `MonthView` component (`src/lib/components/dashboard/month-view/`)
 
@@ -170,19 +172,19 @@
 - [x] `EntryRow.svelte` — optional expandable sub-row showing individual dated entries (e.g. "March 1, 2026 – Bulk Supplies")
 - [x] `TotalRow.svelte` — dark background, green text; sums all categories per month
 
-> The year view currently reads from the same in-memory sample data as the month view. Category and item creation are client-side only until the server actions below are implemented.
+> The year view reads the selected year's transactions from Postgres. Month grouping still happens client-side in `SpreadsheetTable`, so the dataset is bounded but not pre-aggregated in the load.
 
 ### Server
 
-- [ ] Load full year of transactions in `+page.server.ts` when year view is active
-- [ ] Group/aggregate by category → item → month in the load function
+- [x] Load the selected year of transactions in `+page.server.ts` when year view is active (`from`/`to` come from the URL period)
+- [ ] Group/aggregate by category → item → month in the load function (currently done client-side in `SpreadsheetTable`)
 
 ### Actions
 
 - [x] Export CSV — serialize year data to CSV and trigger download
-- [x] "+ Add Category" UI — inline name/budget form, wired to in-memory data
-- [x] "+ Add Item" UI — per-category-row add flow, wired to in-memory data
-- [ ] "+ Add Category" — form action `createCategory`
+- [x] "+ Add Category" UI — links to the book's Category Library in Settings
+- [x] "+ Add Item" UI — per-category-row add flow
+- [x] "+ Add Category" — handled by the Settings Category Library flow rather than a dashboard action
 - [x] "+ Add Item" — form action `createItem` (triggered per category row)
 
 ---

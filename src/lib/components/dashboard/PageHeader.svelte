@@ -2,18 +2,36 @@
 	import { Button } from '../ui/button/index.ts';
 	import MonthYearPicker from '../ui/month-year-picker/month-year-picker.svelte';
 	import * as ToggleGroup from '../ui/toggle-group/index.ts';
+	import { CalendarDate } from '@internationalized/date';
 	import Share2 from '@lucide/svelte/icons/share-2';
 
-	let { bookName, view, onViewChange, canShare = true } = $props();
+	let {
+		bookName,
+		view,
+		year,
+		month,
+		onViewChange,
+		onPeriodChange,
+		canShare = true
+	}: {
+		bookName: string;
+		view: 'month' | 'year';
+		year: number;
+		month: number;
+		onViewChange: (value: string) => void;
+		onPeriodChange: (value: { year: number; month: number }) => void;
+		canShare?: boolean;
+	} = $props();
 
 	let activeView = $state(view);
+	const selectedDate = $derived(new CalendarDate(year, month, 1));
 
 	$effect(() => {
 		if (view !== activeView) activeView = view;
 	});
 
 	function handleChange(value: string) {
-		if (!value) {
+		if (value !== 'month' && value !== 'year') {
 			activeView = view;
 			return;
 		}
@@ -46,7 +64,13 @@
 				Year
 			</ToggleGroup.Item>
 		</ToggleGroup.Root>
-		<MonthYearPicker id="dashboard-date-picker" mode={activeView} class="p-5" />
+		<MonthYearPicker
+			id="dashboard-date-picker"
+			mode={activeView}
+			value={selectedDate}
+			onValueChange={(date) => onPeriodChange({ year: date.year, month: date.month })}
+			class="p-5"
+		/>
 		{#if canShare}
 			<Button variant="default" class="p-5">
 				<Share2 />
