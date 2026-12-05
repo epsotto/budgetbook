@@ -2,21 +2,25 @@
 	import type { Category } from '@/types/Settings/category';
 	import { categoryIcons, defaultIcon } from '@/icons';
 	import { X } from '@lucide/svelte';
-	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 
 	let {
 		category,
 		merchants,
+		canManage,
 		onMerchantClick,
 		onAddItem
 	}: {
 		category: Category;
 		merchants: Merchant[];
+		canManage: boolean;
 		onMerchantClick: (merchant: Merchant) => void;
-		onAddItem: (categoryId: string, name: string) => void;
+		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 	let Icon = $derived(categoryIcons[category.icon] ?? defaultIcon);
 	let isAddingNewItem = $state(false);
+	let isSaving = $state(false);
+	let saveError = $state('');
 	let newItemName = $state('');
 	let merchantsUnderCategory = $derived(
 		merchants.filter((merchant) => merchant.categoryId === category.id)
@@ -32,21 +36,32 @@
 
 	function handleAddingNewItem() {
 		newItemName = '';
+		saveError = '';
 		isAddingNewItem = true;
 	}
 
 	function handleCancelNewItem() {
 		newItemName = '';
+		saveError = '';
 		isAddingNewItem = false;
 	}
 
-	function handleSaveNewItem() {
+	async function handleSaveNewItem() {
 		const name = newItemName.trim();
-		if (name) {
-			onAddItem(category.id, name);
+		if (!name || isSaving) return;
+
+		isSaving = true;
+		saveError = '';
+		const result = await onAddItem(category.id, name);
+		isSaving = false;
+
+		if (result.ok) {
+			newItemName = '';
+			isAddingNewItem = false;
+			return;
 		}
-		newItemName = '';
-		isAddingNewItem = false;
+
+		saveError = result.message;
 	}
 
 	function handleInputKeydown(event: KeyboardEvent) {
@@ -118,8 +133,9 @@
 								type="text"
 								placeholder="Enter item name"
 								bind:value={newItemName}
+								disabled={isSaving}
 								onkeydown={handleInputKeydown}
-								class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+								class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:opacity-60"
 							/>
 							<button
 								type="button"
@@ -130,30 +146,36 @@
 								<X class="h-4 w-4" />
 							</button>
 						</div>
+						{#if saveError}
+							<p class="mt-2 text-sm text-destructive" role="alert">{saveError}</p>
+						{/if}
 					</td>
 					<td class="p-4 text-right">—</td>
 					<td class="p-4 text-right">—</td>
 				</tr>
 			{/if}
-			<tr>
-				<td colspan="3" class="p-4">
-					{#if !isAddingNewItem}
-						<button
-							class="text-md w-full cursor-pointer rounded-md border-3 border-dashed border-slate-300 p-4 text-center font-semibold text-slate-500 transition-colors hover:border-transparent hover:bg-primary hover:text-primary-foreground"
-							onclick={handleAddingNewItem}
-						>
-							Add New Item
-						</button>
-					{:else}
-						<button
-							class="text-md w-full cursor-pointer rounded-md border-3 border-dashed border-slate-300 p-4 text-center font-semibold text-slate-500 transition-colors hover:border-transparent hover:bg-success hover:text-primary-foreground"
-							onclick={handleSaveNewItem}
-						>
-							Save Item
-						</button>
-					{/if}
-				</td>
-			</tr>
+			{#if canManage}
+				<tr>
+					<td colspan="3" class="p-4">
+						{#if !isAddingNewItem}
+							<button
+								class="text-md w-full cursor-pointer rounded-md border-3 border-dashed border-slate-300 p-4 text-center font-semibold text-slate-500 transition-colors hover:border-transparent hover:bg-primary hover:text-primary-foreground"
+								onclick={handleAddingNewItem}
+							>
+								Add New Item
+							</button>
+						{:else}
+							<button
+								class="text-md w-full cursor-pointer rounded-md border-3 border-dashed border-slate-300 p-4 text-center font-semibold text-slate-500 transition-colors hover:border-transparent hover:bg-success hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+								disabled={isSaving || !newItemName.trim()}
+								onclick={handleSaveNewItem}
+							>
+								{isSaving ? 'Saving…' : 'Save Item'}
+							</button>
+						{/if}
+					</td>
+				</tr>
+			{/if}
 		</tbody>
 	</table>
 </div>

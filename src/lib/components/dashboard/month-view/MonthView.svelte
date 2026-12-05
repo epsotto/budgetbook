@@ -6,7 +6,7 @@
 	import CategoryJumpBar from './CategoryJumpBar.svelte';
 	import CategorySections from './CategorySections.svelte';
 	import TransactionDrawer from './TransactionDrawer.svelte';
-	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 	import type { TransactionItem } from '@/types/Transactions/transaction-item';
 
 	let {
@@ -28,7 +28,7 @@
 		onTransactionAdded: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionUpdated: (merchantId: string, transaction: TransactionItem) => void;
 		onTransactionDeleted: (merchantId: string, transactionId: string) => void;
-		onAddItem: (categoryId: string, name: string) => void;
+		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
 	const setupHref = $derived(`${resolve('/settings/categories')}?book=${bookId}`);
@@ -130,6 +130,7 @@
 					<CategorySections
 						{category}
 						merchants={merchantList}
+						canManage={canManageCategories}
 						onMerchantClick={handleMerchantClick}
 						{onAddItem}
 					/>

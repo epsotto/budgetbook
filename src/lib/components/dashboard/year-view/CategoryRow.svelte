@@ -3,23 +3,28 @@
 	import { Button } from '@/components/ui/button';
 	import { categoryIcons, defaultIcon } from '@/icons';
 	import type { Category } from '@/types/Settings/category';
+	import type { AddMerchantResult } from '@/types/Transactions/merchant';
 
 	let {
 		category,
 		monthly,
 		months,
 		currentMonth,
+		canManage,
 		onAddItem
 	}: {
 		category: Category;
 		monthly: number[];
 		months: string[];
 		currentMonth: number;
-		onAddItem: (categoryId: string, name: string) => void;
+		canManage: boolean;
+		onAddItem: (categoryId: string, name: string) => Promise<AddMerchantResult>;
 	} = $props();
 
 	let Icon = $derived(categoryIcons[category.icon] ?? defaultIcon);
 	let isAdding = $state(false);
+	let isSaving = $state(false);
+	let saveError = $state('');
 	let newItemName = $state('');
 
 	function formatAmount(amount: number) {
@@ -28,20 +33,31 @@
 
 	function handleStartAdding() {
 		newItemName = '';
+		saveError = '';
 		isAdding = true;
 	}
 
 	function handleCancel() {
 		newItemName = '';
+		saveError = '';
 		isAdding = false;
 	}
 
-	function handleSave() {
+	async function handleSave() {
 		const name = newItemName.trim();
-		if (!name) return;
+		if (!name || isSaving) return;
 
-		onAddItem(category.id, name);
-		handleCancel();
+		isSaving = true;
+		saveError = '';
+		const result = await onAddItem(category.id, name);
+		isSaving = false;
+
+		if (result.ok) {
+			handleCancel();
+			return;
+		}
+
+		saveError = result.message;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -75,34 +91,37 @@
 					</div>
 				</div>
 			</div>
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				class="shrink-0 text-muted-foreground hover:text-foreground"
-				aria-label={`Add item to ${category.name}`}
-				title={`Add item to ${category.name}`}
-				onclick={handleStartAdding}
-			>
-				<Plus />
-			</Button>
+			{#if canManage}
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class="shrink-0 text-muted-foreground hover:text-foreground"
+					aria-label={`Add item to ${category.name}`}
+					title={`Add item to ${category.name}`}
+					onclick={handleStartAdding}
+				>
+					<Plus />
+				</Button>
+			{/if}
 		</div>
 
-		{#if isAdding}
+		{#if canManage && isAdding}
 			<div class="mt-2 flex items-center gap-1.5">
 				<input
 					type="text"
 					bind:value={newItemName}
 					placeholder="Item name"
 					aria-label="New item name"
+					disabled={isSaving}
 					onkeydown={handleKeydown}
-					class="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30"
+					class="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
 				/>
 				<Button
 					size="icon-xs"
 					class="shrink-0 bg-success text-success-foreground hover:bg-success/90"
 					aria-label="Save item"
 					title="Save"
-					disabled={!newItemName.trim()}
+					disabled={isSaving || !newItemName.trim()}
 					onclick={handleSave}
 				>
 					<Check />
@@ -117,6 +136,9 @@
 					<X />
 				</Button>
 			</div>
+			{#if saveError}
+				<p class="mt-1.5 text-xs font-normal text-destructive" role="alert">{saveError}</p>
+			{/if}
 		{/if}
 	</th>
 	{#each months as month, index (month)}
