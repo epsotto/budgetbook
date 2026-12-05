@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { BookRole } from '$lib/types/Books/budget-book';
 import type { Category } from '$lib/types/Settings/category';
 import type { Merchant } from '$lib/types/Transactions/merchant';
+import { categoryColorValue } from '$lib/settings/category-colors';
 import { db } from './db';
 import { budgetBook, budgetBookMember, budgetTransaction, category, merchant } from './db/schema';
 
@@ -56,7 +57,7 @@ export async function getBookForUser(bookId: string, userId: string): Promise<Us
 	return book ?? null;
 }
 
-async function getMembership(bookId: string, userId: string): Promise<BookRole | null> {
+export async function getBookRole(bookId: string, userId: string): Promise<BookRole | null> {
 	const [membership] = await db
 		.select({ role: budgetBookMember.role })
 		.from(budgetBookMember)
@@ -86,7 +87,7 @@ export async function renameBook(
 	name: string,
 	userId: string
 ): Promise<BookMutationResult> {
-	const role = await getMembership(bookId, userId);
+	const role = await getBookRole(bookId, userId);
 	if (!role) return 'not_found';
 	if (role === 'viewer') return 'forbidden';
 
@@ -100,7 +101,7 @@ export async function renameBook(
 
 /** Deleting a book is restricted to its owner. Child rows cascade in the database. */
 export async function deleteBook(bookId: string, userId: string): Promise<BookMutationResult> {
-	const role = await getMembership(bookId, userId);
+	const role = await getBookRole(bookId, userId);
 	if (!role) return 'not_found';
 	if (role !== 'owner') return 'forbidden';
 
@@ -108,14 +109,6 @@ export async function deleteBook(bookId: string, userId: string): Promise<BookMu
 
 	return 'ok';
 }
-
-const CATEGORY_COLORS = [
-	'var(--chart-1)',
-	'var(--chart-2)',
-	'var(--chart-3)',
-	'var(--chart-4)',
-	'var(--chart-5)'
-];
 
 export interface BookDashboardData {
 	categories: Category[];
@@ -128,11 +121,12 @@ export async function getBookDashboardData(bookId: string): Promise<BookDashboar
 			id: category.id,
 			name: category.name,
 			icon: category.icon,
+			color: category.color,
 			budgetAmount: category.budgetAmount,
 			sortOrder: category.sortOrder
 		})
 		.from(category)
-		.where(eq(category.bookId, bookId))
+		.where(and(eq(category.bookId, bookId), eq(category.isArchived, false)))
 		.orderBy(asc(category.sortOrder), asc(category.name));
 
 	const categoryIds = categories.map((c) => c.id);
@@ -179,11 +173,11 @@ export async function getBookDashboardData(bookId: string): Promise<BookDashboar
 	}
 
 	return {
-		categories: categories.map((c, index) => ({
+		categories: categories.map((c) => ({
 			id: c.id,
 			name: c.name,
 			icon: c.icon ?? 'shopping-cart',
-			iconColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+			iconColor: categoryColorValue(c.color),
 			budget: parseFloat(c.budgetAmount)
 		})),
 		merchantList: merchants.map((m) => ({

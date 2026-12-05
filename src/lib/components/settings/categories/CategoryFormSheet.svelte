@@ -1,13 +1,12 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { X } from '@lucide/svelte';
 	import { Button } from '@/components/ui/button';
 	import { categoryIcons, defaultIcon } from '@/icons';
 	import { categoryColorOptions } from '@/settings/category-colors';
-	import type {
-		CategoryColorKey,
-		CategoryDraft,
-		CategoryLibraryItem
-	} from '@/types/Settings/category';
+	import type { CategoryColorKey, CategoryLibraryItem } from '@/types/Settings/category';
 
 	const ICON_CHOICES = [
 		'home',
@@ -27,11 +26,13 @@
 	let {
 		open = $bindable(false),
 		category = null,
-		onSave
+		bookId,
+		canManage = true
 	}: {
 		open: boolean;
 		category: CategoryLibraryItem | null;
-		onSave: (draft: CategoryDraft) => void;
+		bookId: string;
+		canManage?: boolean;
 	} = $props();
 
 	let dialog: HTMLDialogElement;
@@ -62,31 +63,39 @@
 		open = false;
 	}
 
-	function handleSubmit(event: SubmitEvent) {
-		event.preventDefault();
+	const handleSubmit: SubmitFunction = ({ formData, cancel }) => {
 		error = '';
 
-		const trimmedName = name.trim();
+		const trimmedName = String(formData.get('name') ?? '').trim();
 		if (!trimmedName) {
 			error = 'Enter a category name.';
+			cancel();
 			return;
 		}
 
-		const amount = Number(budget);
+		const amount = Number(formData.get('budget'));
 		if (!Number.isFinite(amount) || amount <= 0) {
 			error = 'Enter a monthly cap greater than $0.00.';
+			cancel();
 			return;
 		}
 
-		onSave({
-			name: trimmedName,
-			description: description.trim(),
-			icon,
-			color,
-			budget: Math.round((amount + Number.EPSILON) * 100) / 100
-		});
-		close();
-	}
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				close();
+				await invalidateAll();
+				return;
+			}
+
+			if (result.type === 'failure') {
+				const data = result.data as { message?: string } | undefined;
+				error = data?.message ?? 'Could not save this category.';
+				return;
+			}
+
+			await update();
+		};
+	};
 </script>
 
 <dialog
@@ -95,7 +104,17 @@
 	aria-labelledby="category-sheet-title"
 	class="w-[min(34rem,calc(100vw-2rem))] rounded-xl bg-surface-container-lowest p-0 text-foreground shadow-atmospheric-lg backdrop:bg-foreground/30 backdrop:backdrop-blur-sm"
 >
-	<form onsubmit={handleSubmit}>
+	<form
+		method="POST"
+		action={category ? '?/updateCategory' : '?/createCategory'}
+		use:enhance={handleSubmit}
+	>
+		<input type="hidden" name="bookId" value={bookId} />
+		{#if category}
+			<input type="hidden" name="categoryId" value={category.id} />
+		{/if}
+		<input type="hidden" name="icon" value={icon} />
+		<input type="hidden" name="color" value={color} />
 		<header class="flex items-start justify-between gap-4 bg-surface-container-low px-8 py-6">
 			<div>
 				<h3 id="category-sheet-title" class="text-xl font-bold">
@@ -117,6 +136,7 @@
 				</span>
 				<input
 					type="text"
+					name="name"
 					bind:value={name}
 					placeholder="e.g. Insurance"
 					maxlength="60"
@@ -130,8 +150,10 @@
 					Description
 				</span>
 				<textarea
+					name="description"
 					bind:value={description}
 					rows="2"
+					maxlength="500"
 					placeholder="What does this category cover?"
 					class="resize-none rounded-lg bg-surface-container-low px-3 py-2.5 text-sm focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary"
 				></textarea>
@@ -192,6 +214,7 @@
 					</span>
 					<input
 						type="number"
+						name="budget"
 						min="0"
 						step="0.01"
 						inputmode="decimal"
@@ -209,7 +232,7 @@
 
 		<footer class="flex justify-end gap-3 bg-surface-container-low px-8 py-5">
 			<Button type="button" variant="secondary" onclick={close}>Cancel</Button>
-			<Button type="submit">
+			<Button type="submit" disabled={!canManage}>
 				{category ? 'Save changes' : 'Add category'}
 			</Button>
 		</footer>

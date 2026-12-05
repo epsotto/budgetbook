@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { Archive, MoreVertical, Pencil, RotateCcw, Trash2 } from '@lucide/svelte';
 	import * as Popover from '@/components/ui/popover';
 	import { categoryIcons, defaultIcon } from '@/icons';
@@ -7,31 +9,43 @@
 
 	let {
 		category,
+		bookId,
 		canManage = true,
-		onEdit,
-		onToggleArchive,
-		onDelete
+		onEdit
 	}: {
 		category: CategoryLibraryItem;
+		bookId: string;
 		canManage?: boolean;
 		onEdit: (category: CategoryLibraryItem) => void;
-		onToggleArchive: (category: CategoryLibraryItem) => void;
-		onDelete: (category: CategoryLibraryItem) => void;
 	} = $props();
 
 	let menuOpen = $state(false);
 
 	let Icon = $derived(categoryIcons[category.icon] ?? defaultIcon);
 
-	function runAction(action: (category: CategoryLibraryItem) => void) {
+	function handleEdit() {
 		menuOpen = false;
-		action(category);
+		onEdit(category);
 	}
 
-	function handleDelete() {
-		if (!confirm(`Delete "${category.name}"? This cannot be undone.`)) return;
-		runAction(onDelete);
-	}
+	const handleArchive: SubmitFunction = () => {
+		menuOpen = false;
+		return async ({ update }) => {
+			await update();
+		};
+	};
+
+	const handleDelete: SubmitFunction = ({ cancel }) => {
+		if (!confirm(`Delete "${category.name}"? This cannot be undone.`)) {
+			cancel();
+			return;
+		}
+
+		menuOpen = false;
+		return async ({ update }) => {
+			await update();
+		};
+	};
 </script>
 
 <article
@@ -60,32 +74,43 @@
 				<button
 					type="button"
 					class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-surface-container-low"
-					onclick={() => runAction(onEdit)}
+					onclick={handleEdit}
 				>
 					<Pencil class="size-4" strokeWidth={1.5} />
 					Edit category
 				</button>
-				<button
-					type="button"
-					class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-surface-container-low"
-					onclick={() => runAction(onToggleArchive)}
+				<form
+					method="POST"
+					action={category.isArchived ? '?/restoreCategory' : '?/archiveCategory'}
+					class="contents"
+					use:enhance={handleArchive}
 				>
-					{#if category.isArchived}
-						<RotateCcw class="size-4" strokeWidth={1.5} />
-						Restore category
-					{:else}
-						<Archive class="size-4" strokeWidth={1.5} />
-						Archive category
-					{/if}
-				</button>
-				<button
-					type="button"
-					class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-					onclick={handleDelete}
-				>
-					<Trash2 class="size-4" strokeWidth={1.5} />
-					Delete category
-				</button>
+					<input type="hidden" name="bookId" value={bookId} />
+					<input type="hidden" name="categoryId" value={category.id} />
+					<button
+						type="submit"
+						class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-surface-container-low"
+					>
+						{#if category.isArchived}
+							<RotateCcw class="size-4" strokeWidth={1.5} />
+							Restore category
+						{:else}
+							<Archive class="size-4" strokeWidth={1.5} />
+							Archive category
+						{/if}
+					</button>
+				</form>
+				<form method="POST" action="?/deleteCategory" class="contents" use:enhance={handleDelete}>
+					<input type="hidden" name="bookId" value={bookId} />
+					<input type="hidden" name="categoryId" value={category.id} />
+					<button
+						type="submit"
+						class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+					>
+						<Trash2 class="size-4" strokeWidth={1.5} />
+						Delete category
+					</button>
+				</form>
 			</Popover.Content>
 		</Popover.Root>
 	</div>
