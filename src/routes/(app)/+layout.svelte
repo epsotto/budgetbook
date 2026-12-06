@@ -10,6 +10,28 @@
 	const bookStore = setBudgetBookStore(createBudgetBookStore(data.books));
 
 	$effect(() => {
+		const theme = data.appearance?.theme ?? 'system';
+		const density = data.appearance?.density ?? 'comfortable';
+		const root = document.documentElement;
+		const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+		const applyTheme = () => {
+			const dark = theme === 'dark' || (theme === 'system' && prefersDark.matches);
+			root.classList.toggle('dark', dark);
+		};
+
+		applyTheme();
+		root.dataset.density = density;
+
+		prefersDark.addEventListener('change', applyTheme);
+		return () => {
+			prefersDark.removeEventListener('change', applyTheme);
+			root.classList.remove('dark');
+			delete root.dataset.density;
+		};
+	});
+
+	$effect(() => {
 		try {
 			bookStore.setBooks(data.books ?? []);
 		} catch (error) {
@@ -24,7 +46,7 @@
 	});
 </script>
 
-<div class="flex h-screen">
+<div class="fixed inset-0 flex">
 	{#if showSidebar}
 		<Sidebar {bookStore} />
 	{/if}
