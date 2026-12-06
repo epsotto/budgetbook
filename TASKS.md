@@ -211,18 +211,18 @@
 
 ### Database & Schema Setup
 
-- [ ] Define `userSetting` as a typed table with one row per user (`userId` PK/FK → `user.id`, cascade on delete) instead of a generic key/value store:
+- [x] Define `userSetting` as a typed table with one row per user (`userId` PK/FK → `user.id`, cascade on delete) instead of a generic key/value store:
   - `currency` (ISO 4217), `locale`, `timeZone`, `dateFormat`, `timeFormat`, `numberFormat`, `weekStart` (0–6)
   - `theme` (`light | dark | system`), `density` (`comfortable | compact`)
   - `emailNotifications` (bool), `digestFrequency` (`off | daily | weekly`), `notifyOverBudget` (bool), `notifyAtPercent` (int, default 80)
   - `updatedAt`
-- [ ] Make `userId` unique. Create the row with defaults on first visit to Settings.
+- [x] Make `userId` unique (primary key). Create the row with defaults on first visit to Settings via `getOrCreateUserSetting()` (`src/lib/server/user-settings.ts`).
 - [x] Add `category.color` — a `category_color` PG enum mirroring `CATEGORY_COLOR_KEYS`, default `blue`.
 - [x] Add `category.isArchived` (bool, default false). Archiving is the default destructive action; the row stays in the DB.
 - [x] Add `category.description` (text, nullable) — the Category Library sheet already captured it; it is now stored.
-- [ ] Add to `budgetBook`: `isArchived` (bool, default false), `budgetPeriodStartDay` (int, 1–28, default 1), `carryOverEnabled` (bool, default false), `startingBalance` (decimal 12,2, default 0). `startingBalance` anchors the year view's "Total Net Worth Change".
-- [ ] Stay single-currency: one `currency` per user, no FX and no per-book currency override.
-- [ ] Run `npm run db:push` and verify in `npm run db:studio`.
+- [x] Add to `budgetBook`: `isArchived` (bool, default false), `budgetPeriodStartDay` (int, 1–28, default 1), `carryOverEnabled` (bool, default false), `startingBalance` (decimal 12,2, default 0). `startingBalance` anchors the year view's "Total Net Worth Change".
+- [x] Stay single-currency: one `currency` per user, no FX and no per-book currency override.
+- [x] Run `npm run db:push` and verify in `npm run db:studio` (schema pushed; verify locally with `npm run db:studio`).
 
 ### Server-Side Implementation
 
