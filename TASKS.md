@@ -2,7 +2,7 @@
 
 > Current status overview: [PROGRESS.md](PROGRESS.md). Reference: [PLANNING.md](PLANNING.md) · Mocks: `mocks/dashboard_screen.png`, `mocks/yearly_view_screen.png`, `mocks/transaction_drawer_screen.png`, `mocks/html mocks/settings_page.html`
 
-> **Status snapshot (2026-12-05):** Milestones 0–3 complete and database-backed. Milestone 4 loads `/dashboard/[bookId]`, opens an empty-state setup CTA, and now filters transactions to the selected period from `?view=&year=&month=`; the date picker is wired to that URL state. Milestone 5 is complete — add/edit/delete persist to Postgres. Milestone 6 is UI-complete and its year load is bounded to the selected year; aggregation is still client-side. Milestone 7 has its navigation shell plus a persisted Category Library (create/edit/archive/delete via form actions); budget rules and the other tabs are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
+> **Status snapshot (2026-12-06):** Milestones 0–3 complete and database-backed. Milestone 4 loads `/dashboard/[bookId]`, opens an empty-state setup CTA, and now filters transactions to the selected period from `?view=&year=&month=`; the date picker is wired to that URL state. Milestone 5 is complete — add/edit/delete persist to Postgres. Milestone 6 is complete — the year load is bounded to the selected year and pre-aggregates category → item → month totals server-side. Milestone 7 has its navigation shell plus a persisted Category Library (create/edit/archive/delete via form actions); budget rules and the other tabs are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
 
 ---
 
@@ -172,12 +172,12 @@
 - [x] `EntryRow.svelte` — optional expandable sub-row showing individual dated entries (e.g. "March 1, 2026 – Bulk Supplies")
 - [x] `TotalRow.svelte` — dark background, green text; sums all categories per month
 
-> The year view reads the selected year's transactions from Postgres. Month grouping still happens client-side in `SpreadsheetTable`, so the dataset is bounded but not pre-aggregated in the load.
+> The year view reads the selected year's transactions from Postgres. The load runs `aggregateYear()` to produce category → item → month totals, which `SpreadsheetTable` renders directly; after a client mutation the dashboard re-runs the same helper against local state.
 
 ### Server
 
 - [x] Load the selected year of transactions in `+page.server.ts` when year view is active (`from`/`to` come from the URL period)
-- [ ] Group/aggregate by category → item → month in the load function (currently done client-side in `SpreadsheetTable`)
+- [x] Group/aggregate by category → item → month in the load function via `aggregateYear()`; `SpreadsheetTable` now renders pre-aggregated rows
 
 ### Actions
 

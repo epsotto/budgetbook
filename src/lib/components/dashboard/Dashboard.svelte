@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { BookRole } from '@/types/Books/budget-book';
 	import type { Category } from '@/types/Settings/category';
+	import type { YearAggregate } from '@/types/Dashboard/year';
+	import { aggregateYear } from '@/dashboard/aggregate-year';
 	import MonthView from './month-view/MonthView.svelte';
 	import YearView from '@/components/dashboard/year-view/YearView.svelte';
 	import PageHeader from './PageHeader.svelte';
@@ -26,7 +28,8 @@
 		from,
 		to,
 		initialCategories = [],
-		initialMerchantList = []
+		initialMerchantList = [],
+		initialYearData = null
 	}: {
 		bookId: string;
 		bookName: string;
@@ -38,6 +41,7 @@
 		to: string;
 		initialCategories?: Category[];
 		initialMerchantList?: Merchant[];
+		initialYearData?: YearAggregate | null;
 	} = $props();
 
 	// The dashboard is keyed by bookId in the page, so a new instance is created on
@@ -46,13 +50,24 @@
 	let headerHeight = $state(0);
 	let categories = $state<Category[]>(untrack(() => initialCategories));
 	let merchantList = $state<Merchant[]>(untrack(() => initialMerchantList));
+	let yearDirty = $state(false);
 
 	// A period change re-runs the load without remounting (the page is keyed by book only),
 	// so replace the local snapshot whenever the server sends a new one.
 	$effect(() => {
 		categories = initialCategories;
 		merchantList = initialMerchantList;
+		yearDirty = false;
 	});
+
+	// Prefer the server-aggregated year grid until a local mutation makes it stale.
+	let yearData = $derived(
+		view === 'year'
+			? initialYearData && !yearDirty
+				? initialYearData
+				: aggregateYear(categories, merchantList, year)
+			: null
+	);
 
 	function isWithinPeriod(date: string) {
 		return date >= from && date <= to;
@@ -133,6 +148,7 @@
 					}
 				: merchant
 		);
+		yearDirty = true;
 
 		return { ok: true, transaction };
 	}
@@ -170,6 +186,7 @@
 
 			return { ...merchant, transactions: sortTransactions(transactions) };
 		});
+		yearDirty = true;
 
 		return { ok: true, transaction };
 	}
@@ -196,6 +213,7 @@
 					}
 				: merchant
 		);
+		yearDirty = true;
 
 		return { ok: true };
 	}
@@ -222,6 +240,7 @@
 					return { ok: false, message: 'The item was saved but its details were missing.' };
 				}
 				merchantList = [...merchantList, merchant];
+				yearDirty = true;
 				return { ok: true };
 			}
 
@@ -271,14 +290,13 @@
 			onTransactionDeleted={handleTransactionDeleted}
 			onAddItem={handleItemAdded}
 		/>
-	{:else if view === 'year'}
+	{:else if view === 'year' && yearData}
 		<YearView
 			{bookId}
 			{bookName}
 			{year}
-			{categories}
 			{canManageCategories}
-			{merchantList}
+			{yearData}
 			onTransactionAdded={handleTransactionAdded}
 			onTransactionUpdated={handleTransactionUpdated}
 			onTransactionDeleted={handleTransactionDeleted}

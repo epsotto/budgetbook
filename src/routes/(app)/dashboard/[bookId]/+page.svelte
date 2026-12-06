@@ -16,5 +16,6 @@
 		to={data.period.to}
 		initialCategories={data.dashboard.categories}
 		initialMerchantList={data.dashboard.merchantList}
+		initialYearData={data.yearData}
 	/>
 {/key}

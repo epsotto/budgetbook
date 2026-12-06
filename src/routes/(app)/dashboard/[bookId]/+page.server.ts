@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { aggregateYear } from '@/dashboard/aggregate-year';
 import { bookActions } from '$lib/server/book-actions';
 import { getBookDashboardData, getBookForUser, isBookId } from '$lib/server/books';
 import type { Actions, PageServerLoad } from './$types';
@@ -60,10 +61,18 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const period = resolvePeriod(url);
 	const dashboard = await getBookDashboardData(book.bookId, period);
 
+	// The year grid is pre-aggregated here so the client renders category → item →
+	// month totals directly. Month view does not need the extra structure.
+	const yearData =
+		period.view === 'year'
+			? aggregateYear(dashboard.categories, dashboard.merchantList, period.year)
+			: null;
+
 	return {
 		book,
 		period,
-		dashboard
+		dashboard,
+		yearData
 	};
 };
 

@@ -1,10 +1,9 @@
 <script lang="ts">
-	import type { Category } from '@/types/Settings/category';
+	import type { YearAggregate } from '@/types/Dashboard/year';
 	import type { AddMerchantResult, Merchant } from '@/types/Transactions/merchant';
 	import type {
 		TransactionDeleteResult,
 		TransactionDraft,
-		TransactionItem,
 		TransactionMutationResult
 	} from '@/types/Transactions/transaction-item';
 	import SpreadsheetTable from './SpreadsheetTable.svelte';
@@ -13,22 +12,20 @@
 
 	let {
 		bookId,
-		categories,
 		bookName,
 		year,
 		canManageCategories,
-		merchantList,
+		yearData,
 		onTransactionAdded,
 		onTransactionUpdated,
 		onTransactionDeleted,
 		onAddItem
 	}: {
 		bookId: string;
-		categories: Category[];
 		bookName: string;
 		year: number;
 		canManageCategories: boolean;
-		merchantList: Merchant[];
+		yearData: YearAggregate;
 		onTransactionAdded: (
 			merchantId: string,
 			draft: TransactionDraft
@@ -54,35 +51,21 @@
 
 	let transactionDrawerOpen = $state(false);
 	let selectedMerchantId = $state<string | null>(null);
-	let selectedMerchant = $derived(
-		merchantList.find((merchant) => merchant.id === selectedMerchantId) ?? null
+	let selectedItem = $derived(
+		yearData.categories
+			.flatMap((group) => group.items)
+			.find((item) => item.merchant.id === selectedMerchantId) ?? null
 	);
+	let selectedMerchant = $derived(selectedItem?.merchant ?? null);
 	let selectedCategoryName = $derived(
-		categories.find((category) => category.id === selectedMerchant?.categoryId)?.name ??
-			'Uncategorised'
+		yearData.categories.find((group) =>
+			group.items.some((item) => item.merchant.id === selectedMerchantId)
+		)?.category.name ?? 'Uncategorised'
 	);
 
 	function handleSelectMerchant(merchant: Merchant) {
 		selectedMerchantId = merchant.id;
 		transactionDrawerOpen = true;
-	}
-
-	function transactionsForYear(merchant: Merchant) {
-		return merchant.transactions.filter((transaction) => {
-			const parsed = new Date(`${transaction.date}T00:00:00Z`);
-			return !Number.isNaN(parsed.getTime()) && parsed.getUTCFullYear() === year;
-		});
-	}
-
-	function monthlyTotals(transactions: TransactionItem[]) {
-		return Array.from({ length: 12 }, (_, index) =>
-			transactions.reduce((sum, transaction) => {
-				const parsed = new Date(`${transaction.date}T00:00:00Z`);
-				return !Number.isNaN(parsed.getTime()) && parsed.getUTCMonth() === index
-					? sum + Number(transaction.amount)
-					: sum;
-			}, 0)
-		);
 	}
 
 	function escapeCsv(value: string | number) {
@@ -92,39 +75,33 @@
 
 	function handleExportCsv() {
 		const rows: (string | number)[][] = [['Category', 'Item', ...monthNames, 'Total']];
-		const yearTotals = Array.from({ length: 12 }, () => 0);
 
-		for (const category of categories) {
-			const merchants = merchantList.filter((merchant) => merchant.categoryId === category.id);
-			const categoryMonthly = Array.from({ length: 12 }, () => 0);
-
-			for (const merchant of merchants) {
-				const monthly = monthlyTotals(transactionsForYear(merchant));
-				const total = monthly.reduce((sum, amount) => sum + amount, 0);
-
-				monthly.forEach((amount, index) => {
-					categoryMonthly[index] += amount;
-					yearTotals[index] += amount;
-				});
-
+		for (const group of yearData.categories) {
+			if (group.items.length === 0) {
 				rows.push([
-					category.name,
-					merchant.name,
-					...monthly.map((amount) => amount.toFixed(2)),
-					total.toFixed(2)
+					group.category.name,
+					'',
+					...group.monthly.map((amount) => amount.toFixed(2)),
+					group.monthly.reduce((sum, amount) => sum + amount, 0).toFixed(2)
 				]);
+				continue;
 			}
 
-			if (merchants.length === 0) {
-				rows.push([category.name, '', ...categoryMonthly.map(() => '0.00'), '0.00']);
+			for (const item of group.items) {
+				rows.push([
+					group.category.name,
+					item.merchant.name,
+					...item.monthly.map((amount) => amount.toFixed(2)),
+					item.monthly.reduce((sum, amount) => sum + amount, 0).toFixed(2)
+				]);
 			}
 		}
 
 		rows.push([
 			'Total',
 			'',
-			...yearTotals.map((amount) => amount.toFixed(2)),
-			yearTotals.reduce((sum, amount) => sum + amount, 0).toFixed(2)
+			...yearData.monthlyTotals.map((amount) => amount.toFixed(2)),
+			yearData.total.toFixed(2)
 		]);
 
 		const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
@@ -143,10 +120,8 @@
 	<SpreadsheetToolbar onExportCsv={handleExportCsv} {bookId} canManage={canManageCategories} />
 	<SpreadsheetTable
 		{bookId}
-		{categories}
+		{yearData}
 		{canManageCategories}
-		{merchantList}
-		{year}
 		onSelectMerchant={handleSelectMerchant}
 		{onAddItem}
 	/>

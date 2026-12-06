@@ -2,33 +2,25 @@
 	import { ChevronRight } from '@lucide/svelte';
 	import EntryRow from './EntryRow.svelte';
 	import type { Merchant } from '@/types/Transactions/merchant';
+	import type { TransactionItem } from '@/types/Transactions/transaction-item';
 
 	let {
 		merchant,
+		entries,
 		monthly,
 		months,
 		currentMonth,
-		year,
 		onSelect
 	}: {
 		merchant: Merchant;
+		entries: TransactionItem[];
 		monthly: number[];
 		months: string[];
 		currentMonth: number;
-		year: number;
 		onSelect: (merchant: Merchant) => void;
 	} = $props();
 
 	let expanded = $state(false);
-
-	let entries = $derived(
-		merchant.transactions
-			.filter((transaction) => {
-				const parsed = new Date(`${transaction.date}T00:00:00Z`);
-				return !Number.isNaN(parsed.getTime()) && parsed.getUTCFullYear() === year;
-			})
-			.sort((a, b) => a.date.localeCompare(b.date))
-	);
 
 	function formatAmount(amount: number) {
 		return amount === 0 ? '—' : `$${amount.toFixed(2)}`;
