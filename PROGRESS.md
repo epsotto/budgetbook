@@ -9,7 +9,7 @@
 - **Dashboard periods are URL-driven.** `?view=&year=&month=` selects the month/year, and `budget_transaction` is filtered to that range, so month-view sums finally match the monthly budget.
 - **Server layer now covers**: login/signup, book create/rename/delete, merchant create, transaction create/update/delete, and category create/update/archive/restore/delete.
 - **First-run guidance is in place.** A newly created book lands on an empty month view with a "Set up categories" CTA that opens `/settings/categories?book=<id>`.
-- **Next critical path**: budget-rule schema/action, then the remaining Settings tabs.
+- **Next critical path**: budget-rule persistence, then the Profile tab.
 
 ## Milestone status
 
@@ -22,7 +22,7 @@
 | 4   | Month dashboard           | 🟡 Share deferred        | `/dashboard/[bookId]` validates membership, loads the selected month (`?year=&month=`), and links to category setup when empty. Merchant and transaction writes persist. "Share" has no modal yet (Milestone 10). |
 | 5   | Transaction drawer        | ✅ Complete              | Add, edit, and delete persist through `createTransaction` / `updateTransaction` / `deleteTransaction`; the drawer reconciles server rows and IDs are DB-generated.                                                |
 | 6   | Year view                 | ✅ Complete              | 12-month grid + CSV export. Year load is filtered to `?year=` and pre-aggregates category → item → month totals server-side. "Add Category" links to Settings; "Add Item" persists via `createItem`.              |
-| 7   | Settings page             | 🟡 Category Library live | Rail, nested routes, redirects, sidebar suppression in place. Category Library is persisted. Budget rules are a local preview; other tabs are placeholders; `userSetting` is TODO.                                |
+| 7   | Settings page             | 🟡 Category Library live | Rail, nested routes, redirects, sidebar suppression in place. Category Library, Notifications, and Localisation are persisted. Budget rules are a local preview; Profile is still a placeholder.                  |
 | 8   | Login polish              | 🟡 Partial               | Styled centered card. Missing: logo/wordmark, Google toggle, redirect-to-last-book.                                                                                                                               |
 | 9   | Onboarding                | 🟡 Core flow done        | `/dashboard` handles zero books with a create-first-book form; new books get the category setup CTA. No dedicated `/new` route or welcome tour.                                                                   |
 | 10  | Collaboration             | ⏸ Deferred               | No share modal, invites, or role enforcement beyond category/book write checks.                                                                                                                                   |
@@ -40,6 +40,7 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 - Year view: 12-month grid, category/item/entry/total rows, current-month highlight, CSV export, and a persisted per-category add-item flow. Only the selected year's transactions are loaded, and the load pre-aggregates category → item → month totals (local mutations re-run the same helper).
 - Transaction drawer: view transactions, add, inline edit, delete with confirmation, discard-changes prompt, and persisted writes with server reconciliation.
 - Settings shell: `/settings` redirects to `/settings/categories`, the rail and breadcrumb work across all four tabs, `/profile` redirects to `/settings/profile`, and the app sidebar is hidden on `/settings/*`.
+- Localisation: region presets fill in currency, time zone, date/time/number formats, and week start; every field remains editable and persists to `user_setting`. The formats section shows a live preview. Theme (light/dark/system) applies through the `(app)` layout; density is persisted for screens that adopt compact spacing. Language is shown read-only as English.
 - Category Library: book selector (via `?book=<id>`), name/icon search, show-archived toggle and active count, create/edit sheet, archive/restore/delete, and persisted color/description/monthly cap. Owner/editor can write; viewers are read-only.
 - Empty book flow: a new book's month and year views both point at `/settings/categories?book=<id>`.
 - `npm run check` → **0 errors, 6 warnings** (3 placeholder `href="#"` links in `SidebarSharedList` and existing state-capture warnings).
@@ -51,7 +52,7 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 - The per-book route is **`/dashboard/[bookId]`**, not a root `[bookId]`.
 - Login lives under `(landing)/login`, not `(auth)/login` (there is no `(auth)` group).
 - `PROGRESS.md` was referenced by TASKS.md but missing until this file was created.
-- `userSetting` does not exist yet; budget rules are still local preview state.
+- `userSetting` exists (created with defaults on first Settings visit). Theme applies app-wide via the `(app)` layout; density is stored but has no global CSS effect yet, and date/time/number formats are stored plus previewed in Settings but not yet threaded through every formatter.
 - `category_color` enum values are duplicated in `schema.ts` because drizzle-kit cannot resolve the `$lib` alias; keep them in sync with `CATEGORY_COLOR_KEYS`.
 - `src/lib/data/sample-books.ts`, `sample-book-data.ts`, and most of `sample-category-library.ts` are now unused (only `DEFAULT_BOOK_RULES` is still imported).
 - Dashboard periods live in the URL (`?view=&year=&month=`); missing or invalid values fall back to today. The transaction drawer is period-scoped — it lists only transactions inside the loaded range.
@@ -67,8 +68,8 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 
 ## Next steps (recommended order)
 
-1. **Budget rules** — add the book schema fields (`budgetPeriodStartDay`, `carryOverEnabled`, `startingBalance`, `isArchived`) and an `updateBookBudgetRules` action.
-2. **Settings** — `userSetting` table and the Profile/Localisation/Notifications tabs.
+1. **Budget rules** — persist `budgetPeriodStartDay`, `carryOverEnabled`, and `startingBalance` through an `updateBookBudgetRules` action.
+2. **Settings** — build the Profile tab (name/email/password, sessions, export, delete account).
 3. **Polish** — loading/empty/error states, focus trap, mobile layout, remove the now-unused sample data files, tests.
 
 ## Verification
