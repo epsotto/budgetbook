@@ -1,6 +1,6 @@
 # BudgetBook — Progress
 
-> Last updated: **2026-12-05**. Task-level detail lives in [TASKS.md](TASKS.md). Product/architecture reference: [PLANNING.md](PLANNING.md).
+> Last updated: **2026-12-06**. Task-level detail lives in [TASKS.md](TASKS.md). Product/architecture reference: [PLANNING.md](PLANNING.md).
 
 ## TL;DR
 
@@ -13,19 +13,19 @@
 
 ## Milestone status
 
-| #   | Milestone                 | Status                     | Notes                                                                                                                                                                                                             |
-| --- | ------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | Environment & Better Auth | ✅ Complete                | `.env`, generated auth schema, DB push, session guard all working. Optional Google OAuth not configured.                                                                                                          |
-| 1   | Database schema           | ✅ Complete                | All app tables exist; `category` now has `description`, `color` (enum), and `is_archived`.                                                                                                                        |
-| 2   | Route & layout shell      | ✅ Complete                | `(landing)` + `(app)` groups with a session guard.                                                                                                                                                                |
-| 3   | Sidebar                   | ✅ Complete                | Book list is DB-backed with create/rename/delete actions and keyboard navigation. "Shared with me" is still hardcoded.                                                                                            |
-| 4   | Month dashboard           | 🟡 Share deferred          | `/dashboard/[bookId]` validates membership, loads the selected month (`?year=&month=`), and links to category setup when empty. Merchant and transaction writes persist. "Share" has no modal yet (Milestone 10). |
-| 5   | Transaction drawer        | ✅ Complete                | Add, edit, and delete persist through `createTransaction` / `updateTransaction` / `deleteTransaction`; the drawer reconciles server rows and IDs are DB-generated.                                                |
-| 6   | Year view                 | 🟡 UI done, partial server | 12-month grid + CSV export. Year load is filtered to `?year=`. "Add Category" links to Settings; "Add Item" persists via `createItem`. Monthly grouping is still client-side.                                     |
-| 7   | Settings page             | 🟡 Category Library live   | Rail, nested routes, redirects, sidebar suppression in place. Category Library is persisted. Budget rules are a local preview; other tabs are placeholders; `userSetting` is TODO.                                |
-| 8   | Login polish              | 🟡 Partial                 | Styled centered card. Missing: logo/wordmark, Google toggle, redirect-to-last-book.                                                                                                                               |
-| 9   | Onboarding                | 🟡 Core flow done          | `/dashboard` handles zero books with a create-first-book form; new books get the category setup CTA. No dedicated `/new` route or welcome tour.                                                                   |
-| 10  | Collaboration             | ⏸ Deferred                 | No share modal, invites, or role enforcement beyond category/book write checks.                                                                                                                                   |
+| #   | Milestone                 | Status                   | Notes                                                                                                                                                                                                             |
+| --- | ------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Environment & Better Auth | ✅ Complete              | `.env`, generated auth schema, DB push, session guard all working. Optional Google OAuth not configured.                                                                                                          |
+| 1   | Database schema           | ✅ Complete              | All app tables exist; `category` now has `description`, `color` (enum), and `is_archived`.                                                                                                                        |
+| 2   | Route & layout shell      | ✅ Complete              | `(landing)` + `(app)` groups with a session guard.                                                                                                                                                                |
+| 3   | Sidebar                   | ✅ Complete              | Book list is DB-backed with create/rename/delete actions and keyboard navigation. "Shared with me" is still hardcoded.                                                                                            |
+| 4   | Month dashboard           | 🟡 Share deferred        | `/dashboard/[bookId]` validates membership, loads the selected month (`?year=&month=`), and links to category setup when empty. Merchant and transaction writes persist. "Share" has no modal yet (Milestone 10). |
+| 5   | Transaction drawer        | ✅ Complete              | Add, edit, and delete persist through `createTransaction` / `updateTransaction` / `deleteTransaction`; the drawer reconciles server rows and IDs are DB-generated.                                                |
+| 6   | Year view                 | ✅ Complete              | 12-month grid + CSV export. Year load is filtered to `?year=` and pre-aggregates category → item → month totals server-side. "Add Category" links to Settings; "Add Item" persists via `createItem`.              |
+| 7   | Settings page             | 🟡 Category Library live | Rail, nested routes, redirects, sidebar suppression in place. Category Library is persisted. Budget rules are a local preview; other tabs are placeholders; `userSetting` is TODO.                                |
+| 8   | Login polish              | 🟡 Partial               | Styled centered card. Missing: logo/wordmark, Google toggle, redirect-to-last-book.                                                                                                                               |
+| 9   | Onboarding                | 🟡 Core flow done        | `/dashboard` handles zero books with a create-first-book form; new books get the category setup CTA. No dedicated `/new` route or welcome tour.                                                                   |
+| 10  | Collaboration             | ⏸ Deferred               | No share modal, invites, or role enforcement beyond category/book write checks.                                                                                                                                   |
 
 Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 
@@ -37,7 +37,7 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 - `/dashboard`: redirects to the first book or shows a create-first-book form; `/dashboard/[bookId]` verifies membership and loads categories → merchants → transactions.
 - Dashboard period: `?view=&year=&month=` drives the load and the header picker navigates to it, so the selected view survives reload and is shareable. Transactions — and therefore the drawer contents — are scoped to the selected month or year.
 - Month view: category cards, budget progress, merchant rows, category jump bar, persisted add-item flow (owner/editor), and an empty state with a CTA to category setup. Spend totals reflect only the selected month.
-- Year view: 12-month grid, category/item/entry/total rows, current-month highlight, CSV export, and a persisted per-category add-item flow. Only the selected year's transactions are loaded.
+- Year view: 12-month grid, category/item/entry/total rows, current-month highlight, CSV export, and a persisted per-category add-item flow. Only the selected year's transactions are loaded, and the load pre-aggregates category → item → month totals (local mutations re-run the same helper).
 - Transaction drawer: view transactions, add, inline edit, delete with confirmation, discard-changes prompt, and persisted writes with server reconciliation.
 - Settings shell: `/settings` redirects to `/settings/categories`, the rail and breadcrumb work across all four tabs, `/profile` redirects to `/settings/profile`, and the app sidebar is hidden on `/settings/*`.
 - Category Library: book selector (via `?book=<id>`), name/icon search, show-archived toggle and active count, create/edit sheet, archive/restore/delete, and persisted color/description/monthly cap. Owner/editor can write; viewers are read-only.
