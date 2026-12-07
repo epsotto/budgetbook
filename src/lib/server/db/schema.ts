@@ -45,10 +45,6 @@ export const budgetBook = pgTable('budget_book', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	name: text('name').notNull(),
 	isArchived: boolean('is_archived').notNull().default(false),
-	// 1-28 keeps the budget period valid in every month without month-end rules.
-	budgetPeriodStartDay: smallint('budget_period_start_day').notNull().default(1),
-	carryOverEnabled: boolean('carry_over_enabled').notNull().default(false),
-	startingBalance: decimal('starting_balance', { precision: 12, scale: 2 }).notNull().default('0.00'),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	createdBy: uuid('created_by').references(() => user.id, { onDelete: 'set null' }),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).$onUpdate(() => new Date()),

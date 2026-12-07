@@ -1,4 +1,3 @@
-import type { BookBudgetRules } from '@/types/Settings/budget-rules';
 import type { CategoryLibraryItem } from '@/types/Settings/category';
 
 /**
@@ -95,9 +94,3 @@ export const SAMPLE_CATEGORY_LIBRARY: Record<string, CategoryLibraryItem[]> = {
 };
 
 export const DEFAULT_CATEGORY_LIBRARY: CategoryLibraryItem[] = [];
-
-export const DEFAULT_BOOK_RULES: BookBudgetRules = {
-	periodStartDay: 1,
-	carryOverEnabled: false,
-	startingBalance: '0.00'
-};

@@ -2,7 +2,7 @@
 
 > Current status overview: [PROGRESS.md](PROGRESS.md). Reference: [PLANNING.md](PLANNING.md) · Mocks: `mocks/dashboard_screen.png`, `mocks/yearly_view_screen.png`, `mocks/transaction_drawer_screen.png`, `mocks/html mocks/settings_page.html`
 
-> **Status snapshot (2026-12-06):** Milestones 0–3 complete and database-backed. Milestone 4 loads `/dashboard/[bookId]`, opens an empty-state setup CTA, and now filters transactions to the selected period from `?view=&year=&month=`; the date picker is wired to that URL state. Milestone 5 is complete — add/edit/delete persist to Postgres. Milestone 6 is complete — the year load is bounded to the selected year and pre-aggregates category → item → month totals server-side. Milestone 7 has its navigation shell, a shared settings layout load, a persisted Category Library (create/edit/archive/delete via form actions), persisted notification preferences, and a persisted Localisation tab (currency, region defaults, time zone, formats, week start, theme, density); budget rules and profile are still local/placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
+> **Status snapshot (2026-12-07):** Milestones 0–3 complete and database-backed. Milestone 4 loads `/dashboard/[bookId]`, opens an empty-state setup CTA, and now filters transactions to the selected period from `?view=&year=&month=`; the date picker is wired to that URL state. Milestone 5 is complete — add/edit/delete persist to Postgres. Milestone 6 is complete — the year load is bounded to the selected year and pre-aggregates category → item → month totals server-side. Milestone 7 has its navigation shell, a shared settings layout load, a persisted Category Library (create/edit/archive/delete via form actions), persisted notification preferences, and a persisted Localisation tab (currency, region defaults, time zone, formats, week start, theme, density); profile is still a placeholder. Milestone 9's first-book creation and first-run category guidance are done. Milestones 8 and 10 not started. Details in [PROGRESS.md](PROGRESS.md).
 
 ---
 
@@ -205,7 +205,7 @@
 ### Tab scope
 
 - **Profile** — identity, security, data export, and account deletion.
-- **Category Library** — categories for one book, plus that book's budget rules.
+- **Category Library** — categories for one book.
 - **Localisation** — currency, region, timezone, formats, week start, theme, and density.
 - **Notifications** — delivery channel, digest frequency, and alert types.
 
@@ -220,7 +220,7 @@
 - [x] Add `category.color` — a `category_color` PG enum mirroring `CATEGORY_COLOR_KEYS`, default `blue`.
 - [x] Add `category.isArchived` (bool, default false). Archiving is the default destructive action; the row stays in the DB.
 - [x] Add `category.description` (text, nullable) — the Category Library sheet already captured it; it is now stored.
-- [x] Add to `budgetBook`: `isArchived` (bool, default false), `budgetPeriodStartDay` (int, 1–28, default 1), `carryOverEnabled` (bool, default false), `startingBalance` (decimal 12,2, default 0). `startingBalance` anchors the year view's "Total Net Worth Change".
+- [x] Add `budgetBook.isArchived` (bool, default false). (Book-level budget rules / period start / carryover / starting balance were dropped as out of spec.)
 - [x] Stay single-currency: one `currency` per user, no FX and no per-book currency override.
 - [x] Run `npm run db:push` and verify in `npm run db:studio` (schema pushed; verify locally with `npm run db:studio`).
 
@@ -240,8 +240,7 @@
   - [x] Viewer role is read-only; owner/editor can write
   - [x] Permanent delete stays an explicit secondary action with confirmation; archive is the default
   - [ ] `reorderCategories` — persist `sortOrder`
-  - [ ] `updateBookBudgetRules` — period start day, carryover, starting balance; owner-only (still local preview state)
-- [x] `src/routes/(app)/settings/localisation/+page.server.ts` — `updateLocalisation` for currency, region, timezone, formats, week start, theme, density
+  - [x] `src/routes/(app)/settings/localisation/+page.server.ts` — `updateLocalisation` for currency, region, timezone, formats, week start, theme, density
 - [x] `src/routes/(app)/settings/notifications/+page.server.ts` — `updateNotifications` for email notifications, digest frequency, over-budget alert, and warning threshold; values validated server-side and persisted to `user_setting`
 - [ ] Validate every action server-side. Respect `budgetBookMember.role` for category and budget-rule writes once role enforcement lands in Milestone 10 (viewers read-only).
 - [ ] Notification delivery is blocked on an email transport: `src/lib/server/auth.ts` currently runs `emailAndPassword` with no provider configured. Wire SMTP/API before promising any email.
@@ -254,7 +253,6 @@
 - [x] `/profile` redirects to `/settings/profile`; the placeholder page is removed.
 - [ ] **Profile tab** — name/email/password forms, session list with "sign out other devices", data export, delete-account dialog in a visually separated danger zone (tonal separation, not a 1px border, per `DESIGN.md`).
 - [x] **Category Library tab** — book selector at the top (uses `?book=` and defaults to the first book); category grid per the mock; create/edit sheet with name, Lucide icon, preset color swatch, description, and monthly cap; archive/restore; delete confirmation; "Show archived" toggle. All changes persist to Postgres.
-- [x] **Category Library — Budget rules** — period start day, carryover toggle, starting balance. Book-level, but grouped here because this is the book-scoped tab. Owner-only inputs are disabled for other roles; values are local preview state.
 - [x] **Color choice** — eight preset swatches (`src/lib/settings/category-colors.ts`) mapped to contrast-safe icon/background pairs in light and dark. No free-form hex picker: it breaks the tonal palette and produces unreadable icons. Stored as a `category_color` enum key.
 - [x] **Localisation tab** — currency, region (sets defaults), timezone, date format, 12/24h time, number format with a live preview, week start, theme, density. Theme and density sit here for now so we avoid a fifth tab; split into Appearance if this section grows.
 - [x] **Language** — English only, shown read-only. No language dropdown until translations exist.

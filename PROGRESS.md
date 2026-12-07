@@ -1,6 +1,6 @@
 # BudgetBook — Progress
 
-> Last updated: **2026-12-06**. Task-level detail lives in [TASKS.md](TASKS.md). Product/architecture reference: [PLANNING.md](PLANNING.md).
+> Last updated: **2026-12-07**. Task-level detail lives in [TASKS.md](TASKS.md). Product/architecture reference: [PLANNING.md](PLANNING.md).
 
 ## TL;DR
 
@@ -9,7 +9,8 @@
 - **Dashboard periods are URL-driven.** `?view=&year=&month=` selects the month/year, and `budget_transaction` is filtered to that range, so month-view sums finally match the monthly budget.
 - **Server layer now covers**: login/signup, book create/rename/delete, merchant create, transaction create/update/delete, and category create/update/archive/restore/delete.
 - **First-run guidance is in place.** A newly created book lands on an empty month view with a "Set up categories" CTA that opens `/settings/categories?book=<id>`.
-- **Next critical path**: budget-rule persistence, then the Profile tab.
+- **Book budget rules were dropped.** They were not part of the spec and were not wired into any dashboard behavior, so the UI/schema/server code was removed.
+- **Next critical path**: build the Profile tab.
 
 ## Milestone status
 
@@ -22,7 +23,7 @@
 | 4   | Month dashboard           | 🟡 Share deferred        | `/dashboard/[bookId]` validates membership, loads the selected month (`?year=&month=`), and links to category setup when empty. Merchant and transaction writes persist. "Share" has no modal yet (Milestone 10). |
 | 5   | Transaction drawer        | ✅ Complete              | Add, edit, and delete persist through `createTransaction` / `updateTransaction` / `deleteTransaction`; the drawer reconciles server rows and IDs are DB-generated.                                                |
 | 6   | Year view                 | ✅ Complete              | 12-month grid + CSV export. Year load is filtered to `?year=` and pre-aggregates category → item → month totals server-side. "Add Category" links to Settings; "Add Item" persists via `createItem`.              |
-| 7   | Settings page             | 🟡 Category Library live | Rail, nested routes, redirects, sidebar suppression in place. Category Library, Notifications, and Localisation are persisted. Budget rules are a local preview; Profile is still a placeholder.                  |
+| 7   | Settings page             | 🟡 Category Library live | Rail, nested routes, redirects, sidebar suppression in place. Category Library, Notifications, and Localisation are persisted. Profile is still a placeholder.                                                  |
 | 8   | Login polish              | 🟡 Partial               | Styled centered card. Missing: logo/wordmark, Google toggle, redirect-to-last-book.                                                                                                                               |
 | 9   | Onboarding                | 🟡 Core flow done        | `/dashboard` handles zero books with a create-first-book form; new books get the category setup CTA. No dedicated `/new` route or welcome tour.                                                                   |
 | 10  | Collaboration             | ⏸ Deferred               | No share modal, invites, or role enforcement beyond category/book write checks.                                                                                                                                   |
@@ -54,9 +55,10 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 - `PROGRESS.md` was referenced by TASKS.md but missing until this file was created.
 - `userSetting` exists (created with defaults on first Settings visit). Theme applies app-wide via the `(app)` layout; density is stored but has no global CSS effect yet, and date/time/number formats are stored plus previewed in Settings but not yet threaded through every formatter.
 - `category_color` enum values are duplicated in `schema.ts` because drizzle-kit cannot resolve the `$lib` alias; keep them in sync with `CATEGORY_COLOR_KEYS`.
-- `src/lib/data/sample-books.ts`, `sample-book-data.ts`, and most of `sample-category-library.ts` are now unused (only `DEFAULT_BOOK_RULES` is still imported).
+- `src/lib/data/sample-books.ts`, `sample-book-data.ts`, and most of `sample-category-library.ts` are now unused.
 - Dashboard periods live in the URL (`?view=&year=&month=`); missing or invalid values fall back to today. The transaction drawer is period-scoped — it lists only transactions inside the loaded range.
 - The year view's "+ Add Category" navigates to the Settings Category Library instead of opening a dashboard form.
+- **Dropped (out of spec):** "Book budget rules" (`budgetPeriodStartDay`, `carryOverEnabled`, `startingBalance` / `updateBookBudgetRules`). They had no dashboard behavior and were removed from the app and DB schema. If they return, re-spec the period/carryover math first.
 
 ## Infrastructure state
 
@@ -68,9 +70,8 @@ Legend: ✅ complete · 🟡 partial · 🔴 not started · ⏸ deferred
 
 ## Next steps (recommended order)
 
-1. **Budget rules** — persist `budgetPeriodStartDay`, `carryOverEnabled`, and `startingBalance` through an `updateBookBudgetRules` action.
-2. **Settings** — build the Profile tab (name/email/password, sessions, export, delete account).
-3. **Polish** — loading/empty/error states, focus trap, mobile layout, remove the now-unused sample data files, tests.
+1. **Settings** — build the Profile tab (name/email/password, sessions, export, delete account).
+2. **Polish** — loading/empty/error states, focus trap, mobile layout, remove the now-unused sample data files, tests.
 
 ## Verification
 

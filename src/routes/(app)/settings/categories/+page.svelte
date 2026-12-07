@@ -3,13 +3,10 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Plus } from '@lucide/svelte';
-	import BookBudgetRules from '@/components/settings/categories/BookBudgetRules.svelte';
 	import CategoryCard from '@/components/settings/categories/CategoryCard.svelte';
 	import CategoryFormSheet from '@/components/settings/categories/CategoryFormSheet.svelte';
 	import CategoryLibraryToolbar from '@/components/settings/categories/CategoryLibraryToolbar.svelte';
 	import { Button } from '@/components/ui/button';
-	import { DEFAULT_BOOK_RULES } from '@/data/sample-category-library';
-	import type { BookBudgetRules as BookBudgetRulesType } from '@/types/Settings/budget-rules';
 	import type { CategoryLibraryItem } from '@/types/Settings/category';
 	import type { PageProps } from './$types';
 
@@ -23,12 +20,10 @@
 	let showArchived = $state(false);
 	let sheetOpen = $state(false);
 	let editingCategory = $state<CategoryLibraryItem | null>(null);
-	let rulesByBook = $state<Record<string, BookBudgetRulesType>>({});
 
 	const activeBook = $derived(books.find((book) => book.bookId === selectedBookId) ?? null);
 	const activeCount = $derived(categories.filter((category) => !category.isArchived).length);
 	const canManage = $derived(Boolean(activeBook) && activeBook?.role !== 'viewer');
-	const canEditRules = $derived(activeBook?.role === 'owner');
 
 	const actionForm = $derived(
 		page.form as { action?: string; success?: boolean; message?: string } | null
@@ -119,12 +114,7 @@
 	</div>
 {/if}
 
-<BookBudgetRules
-	bookName={activeBook?.name ?? 'this book'}
-	rules={rulesByBook[selectedBookId] ?? DEFAULT_BOOK_RULES}
-	canEdit={canEditRules}
-	onChange={(rules) => (rulesByBook[selectedBookId] = rules)}
-/>
+
 
 <CategoryFormSheet
 	bind:open={sheetOpen}
